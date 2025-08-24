@@ -1,0 +1,43 @@
+Build me a prototype web app called **Synq – AI-Powered Social Media Platform** following this specification:
+
+1. **Overview**
+   - Vision: Connect users based on compatibility using AI (friend & couple suggestions, community building).
+   - Core modules: Signup/Login, Posts, Feed, Messaging, Compatibility Matching.
+
+2. **Core Features (MVP for prototype)**
+   - Authentication: User signup/login with JWT (email + password).
+   - Profiles: Each user has profile with name, bio, and interests (list of tags).
+   - Posts: Users can create posts (text + image optional), like, and comment.
+   - Feed: Displays posts from friends & communities.
+   - Friend / Couple Suggestions:
+     - Simple matching algorithm: Shared interests = higher compatibility.
+     - Show "Synq Score" (mocked calculation for prototype).
+   - Messaging: Real-time private chat using Socket.io.
+   - Micro-Communities: Auto-create groups when 3+ users share the same interest.
+   - (Optional) AI Icebreakers: Generate random conversation prompts (mocked, no real AI yet).
+
+3. **UI / UX**
+   - React frontend (Next.js if possible).
+   - Tailwind CSS for styling.
+   - Dark mode, neon accents (blue/purple gradients).
+   - Rounded edges, soft shadows, smooth animations.
+   - Pages needed: Login, Signup, Profile, Feed, Messages, Suggested Matches, Communities.
+   - Private dashboard page for “Synq Score & Insights”.
+
+4. **Backend**
+   - Node.js + Express (or FastAPI if easier).
+   - Database: MongoDB (or PostgreSQL).
+   - REST API routes: /auth, /users, /posts, /messages, /matches.
+   - Store users, posts, messages, and interests.
+   - Simple friend suggestion function (shared tags).
+
+5. **Communication**
+   - Use Socket.io for chat & real-time notifications.
+
+6. **Deliverables**
+   - Full-stack project with /client and /server folders.
+   - Seed data for 3 test users with different interests.
+   - Instructions on how to run the project locally.
+   - No real AI yet, but placeholders where Synq Harmony & AI compatibility can be added later.
+
+Build this as a working prototype app — not just a landing page.
