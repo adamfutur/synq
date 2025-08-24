@@ -5,6 +5,7 @@ import PostCard from "@/components/feed/post-card";
 import SynqScore from "@/components/matches/synq-score";
 import MatchCard from "@/components/matches/match-card";
 import CommunityCard from "@/components/communities/community-card";
+import InterestSuggestions from "@/components/ai/interest-suggestions";
 import { useAuth } from "@/hooks/use-auth";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -172,37 +173,8 @@ export default function HomePage() {
               </button>
             </div>
 
-            {/* AI Icebreakers */}
-            <div className="card-glass">
-              <h3 className="text-lg font-semibold text-white mb-4 flex items-center">
-                <i className="fas fa-magic text-yellow-400 mr-2"></i>
-                AI Icebreakers
-              </h3>
-              
-              <div className="space-y-3">
-                <div className="p-3 bg-gradient-to-r from-neon-purple/10 to-neon-blue/10 rounded-xl border border-neon-purple/20">
-                  <p className="text-sm text-gray-200">
-                    "What's the most creative project you've worked on recently?"
-                  </p>
-                  <button className="mt-2 text-xs text-neon-cyan hover:text-neon-blue transition-colors">
-                    Use this →
-                  </button>
-                </div>
-                
-                <div className="p-3 bg-gradient-to-r from-neon-blue/10 to-neon-cyan/10 rounded-xl border border-neon-blue/20">
-                  <p className="text-sm text-gray-200">
-                    "If you could collaborate with anyone on your dream project, who would it be?"
-                  </p>
-                  <button className="mt-2 text-xs text-neon-cyan hover:text-neon-blue transition-colors">
-                    Use this →
-                  </button>
-                </div>
-              </div>
-              
-              <button className="w-full mt-4 text-neon-cyan hover:text-neon-blue transition-colors text-sm font-medium">
-                Generate New <i className="fas fa-refresh ml-1"></i>
-              </button>
-            </div>
+            {/* AI Interest Suggestions */}
+            <InterestSuggestions />
           </aside>
         </div>
       </main>

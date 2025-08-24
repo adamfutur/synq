@@ -58,7 +58,7 @@ export interface IStorage {
   getUserCommunities(userId: string): Promise<Community[]>;
   joinCommunity(userId: string, communityId: string): Promise<boolean>;
   
-  sessionStore: session.SessionStore;
+  sessionStore: session.Store;
 }
 
 export class MemStorage implements IStorage {
@@ -71,7 +71,7 @@ export class MemStorage implements IStorage {
   private communities: Map<string, Community>;
   private communityMembers: Map<string, { userId: string; communityId: string }>;
   
-  sessionStore: session.SessionStore;
+  sessionStore: session.Store;
 
   constructor() {
     this.users = new Map();
@@ -143,6 +143,9 @@ export class MemStorage implements IStorage {
     const user: User = { 
       ...insertUser, 
       id,
+      bio: insertUser.bio || null,
+      avatar: insertUser.avatar || null,
+      interests: insertUser.interests || null,
       createdAt: new Date(),
       synqScore: Math.floor(Math.random() * 40) + 60 // Random score 60-100
     };
@@ -168,6 +171,7 @@ export class MemStorage implements IStorage {
     const post: Post = { 
       ...insertPost, 
       id,
+      image: insertPost.image || null,
       likes: 0,
       comments: 0,
       createdAt: new Date()

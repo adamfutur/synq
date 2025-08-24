@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { setupAuth } from "./auth";
 import { storage } from "./storage";
 import { insertPostSchema, insertMessageSchema, insertCommentSchema } from "@shared/schema";
+import * as ai from "./ai";
 
 export function registerRoutes(app: Express): Server {
   // Setup authentication routes
@@ -255,6 +256,106 @@ export function registerRoutes(app: Express): Server {
       res.json(userProfile);
     } catch (error) {
       res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
+  // AI-powered routes
+  app.post("/api/ai/icebreaker", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const { targetUserId } = req.body;
+      const currentUser = req.user!;
+      const targetUser = await storage.getUser(targetUserId);
+      
+      if (!targetUser) {
+        return res.status(404).json({ message: "Target user not found" });
+      }
+      
+      const icebreaker = await ai.generateIcebreaker(currentUser, targetUser);
+      res.json({ message: icebreaker });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate icebreaker" });
+    }
+  });
+
+  app.get("/api/ai/post-suggestions", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const suggestions = await ai.generatePostSuggestions(req.user!);
+      res.json({ suggestions });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate post suggestions" });
+    }
+  });
+
+  app.post("/api/ai/compatibility", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const { targetUserId } = req.body;
+      const currentUser = req.user!;
+      const targetUser = await storage.getUser(targetUserId);
+      
+      if (!targetUser) {
+        return res.status(404).json({ message: "Target user not found" });
+      }
+      
+      const analysis = await ai.analyzeCompatibility(currentUser, targetUser);
+      res.json(analysis);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to analyze compatibility" });
+    }
+  });
+
+  app.post("/api/ai/enhance-post", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const { content } = req.body;
+      const userInterests = req.user!.interests || [];
+      
+      const enhancement = await ai.enhancePostContent(content, userInterests);
+      res.json(enhancement);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to enhance post content" });
+    }
+  });
+
+  app.post("/api/ai/moderate-content", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const { content } = req.body;
+      const moderation = await ai.moderateContent(content);
+      res.json(moderation);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to moderate content" });
+    }
+  });
+
+  app.get("/api/ai/interest-suggestions", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const allUsers = await storage.getAllUsers();
+      const suggestions = await ai.suggestInterests(req.user!, allUsers);
+      res.json({ suggestions });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate interest suggestions" });
     }
   });
 

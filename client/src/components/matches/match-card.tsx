@@ -1,7 +1,10 @@
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { MessageSquare, User, Plus } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
+import { MessageSquare, User, Plus, Sparkles, Loader2, Brain } from "lucide-react";
 
 interface Match {
   user: {
@@ -21,6 +24,53 @@ interface MatchCardProps {
 
 export default function MatchCard({ match, showActions = false }: MatchCardProps) {
   const { toast } = useToast();
+  const [showCompatibilityInsights, setShowCompatibilityInsights] = useState(false);
+  const [compatibilityData, setCompatibilityData] = useState<any>(null);
+
+  // AI-powered icebreaker generation
+  const icebreakerMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/ai/icebreaker", {
+        targetUserId: match.user.id
+      });
+      return await res.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "AI Icebreaker Generated!",
+        description: data.message,
+        duration: 6000,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Failed to generate icebreaker",
+        description: "Please try again later.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // AI compatibility analysis
+  const compatibilityMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/ai/compatibility", {
+        targetUserId: match.user.id
+      });
+      return await res.json();
+    },
+    onSuccess: (data) => {
+      setCompatibilityData(data);
+      setShowCompatibilityInsights(true);
+    },
+    onError: () => {
+      toast({
+        title: "Failed to analyze compatibility",
+        description: "Please try again later.",
+        variant: "destructive",
+      });
+    },
+  });
 
   const getCompatibilityColor = (score: number) => {
     if (score >= 90) return "from-green-400 to-blue-500";
@@ -37,10 +87,11 @@ export default function MatchCard({ match, showActions = false }: MatchCardProps
   };
 
   const handleMessage = () => {
-    toast({
-      title: "Coming soon",
-      description: "Direct messaging will be available soon.",
-    });
+    icebreakerMutation.mutate();
+  };
+
+  const handleAnalyzeCompatibility = () => {
+    compatibilityMutation.mutate();
   };
 
   const handleViewProfile = () => {
@@ -61,9 +112,25 @@ export default function MatchCard({ match, showActions = false }: MatchCardProps
         </span>
       </div>
       <div className="flex-1 min-w-0">
-        <h4 className="font-medium text-white truncate" data-testid="match-user-name">
-          {match.user.name}
-        </h4>
+        <div className="flex items-center space-x-2">
+          <h4 className="font-medium text-white truncate" data-testid="match-user-name">
+            {match.user.name}
+          </h4>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={handleAnalyzeCompatibility}
+            disabled={compatibilityMutation.isPending}
+            className="text-neon-purple hover:text-neon-blue transition-colors p-1 h-auto"
+            data-testid="button-ai-insights"
+          >
+            {compatibilityMutation.isPending ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Brain className="h-3 w-3" />
+            )}
+          </Button>
+        </div>
         <p className="text-xs text-gray-400 mb-1" data-testid="match-shared-interests">
           {match.user.interests.length} shared interests
         </p>
@@ -83,9 +150,37 @@ export default function MatchCard({ match, showActions = false }: MatchCardProps
             }`}
             data-testid="match-compatibility-score"
           >
-            {match.compatibility}%
+            {compatibilityData?.score || match.compatibility}%
           </span>
         </div>
+
+        {/* AI Compatibility Insights */}
+        {showCompatibilityInsights && compatibilityData && (
+          <div className="mt-3 p-3 bg-dark-elevated rounded-lg border border-gray-600">
+            <h5 className="text-sm font-medium text-white mb-2 flex items-center">
+              <Brain className="h-3 w-3 mr-1 text-neon-purple" />
+              AI Compatibility Analysis
+            </h5>
+            <div className="space-y-2">
+              <div>
+                <p className="text-xs font-medium text-neon-cyan mb-1">Key Insights:</p>
+                <ul className="text-xs text-gray-300 space-y-1">
+                  {compatibilityData.insights.map((insight: string, index: number) => (
+                    <li key={index}>• {insight}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-neon-purple mb-1">Connection Tips:</p>
+                <ul className="text-xs text-gray-300 space-y-1">
+                  {compatibilityData.connectionTips.map((tip: string, index: number) => (
+                    <li key={index}>• {tip}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
         
         {/* Show interest badges for detailed view */}
         {showActions && (
@@ -116,10 +211,15 @@ export default function MatchCard({ match, showActions = false }: MatchCardProps
           <Button
             size="sm"
             onClick={handleMessage}
+            disabled={icebreakerMutation.isPending}
             className="bg-neon-blue hover:bg-neon-blue/80 text-white"
             data-testid="button-message-match"
           >
-            <MessageSquare className="h-3 w-3" />
+            {icebreakerMutation.isPending ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Sparkles className="h-3 w-3" />
+            )}
           </Button>
           <Button
             size="sm"

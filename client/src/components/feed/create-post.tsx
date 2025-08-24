@@ -1,17 +1,20 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Image, Smile, Sparkles, Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Image, Smile, Sparkles, Loader2, Wand2, CheckCircle } from "lucide-react";
 
 export default function CreatePost() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [content, setContent] = useState("");
+  const [showEnhancements, setShowEnhancements] = useState(false);
+  const [selectedSuggestion, setSelectedSuggestion] = useState<string | null>(null);
 
   const createPostMutation = useMutation({
     mutationFn: async (postData: { content: string; userId: string }) => {
@@ -75,17 +78,51 @@ export default function CreatePost() {
     });
   };
 
+  // AI-powered post suggestions
+  const postSuggestionsQuery = useQuery({
+    queryKey: ["/api/ai/post-suggestions"],
+    enabled: false, // Only fetch when requested
+  });
+
+  // AI-powered post enhancement
+  const enhancePostMutation = useMutation({
+    mutationFn: async (content: string) => {
+      const res = await apiRequest("POST", "/api/ai/enhance-post", { content });
+      return await res.json();
+    },
+    onSuccess: (data) => {
+      setContent(data.enhancedContent);
+      setShowEnhancements(true);
+      toast({
+        title: "Content enhanced!",
+        description: "AI has improved your post for better engagement.",
+      });
+    },
+  });
+
   const handleAISuggestClick = () => {
-    // Mock AI suggestion
-    const suggestions = [
-      "What's inspiring you today?",
-      "Share a moment that made you smile recently!",
-      "What's one thing you're passionate about right now?",
-      "Tell us about a recent discovery or learning experience!",
-      "What's your favorite way to connect with others?",
-    ];
-    const randomSuggestion = suggestions[Math.floor(Math.random() * suggestions.length)];
-    setContent(randomSuggestion);
+    postSuggestionsQuery.refetch();
+  };
+
+  const handleUseSuggestion = (suggestion: string) => {
+    setContent(suggestion);
+    setSelectedSuggestion(suggestion);
+    toast({
+      title: "Suggestion applied",
+      description: "AI suggestion has been added to your post.",
+    });
+  };
+
+  const handleEnhanceContent = () => {
+    if (!content.trim()) {
+      toast({
+        title: "Content required",
+        description: "Please write something before enhancing.",
+        variant: "destructive",
+      });
+      return;
+    }
+    enhancePostMutation.mutate(content);
   };
 
   return (
@@ -106,6 +143,32 @@ export default function CreatePost() {
                 className="w-full bg-dark-elevated border border-gray-600 rounded-xl p-4 text-gray-200 placeholder-gray-400 resize-none focus:border-neon-blue focus:ring-1 focus:ring-neon-blue transition-colors min-h-[100px]"
                 data-testid="textarea-post-content"
               />
+              {/* AI Suggestions */}
+              {postSuggestionsQuery.data && 'suggestions' in postSuggestionsQuery.data && (
+                <div className="mb-4 p-4 bg-dark-elevated rounded-xl border border-gray-600">
+                  <h4 className="text-sm font-medium text-white mb-3 flex items-center">
+                    <Sparkles className="h-4 w-4 mr-2 text-neon-cyan" />
+                    AI Suggestions
+                  </h4>
+                  <div className="space-y-2">
+                    {(postSuggestionsQuery.data as any).suggestions?.map((suggestion: string, index: number) => (
+                      <div key={index} className="flex items-center justify-between p-2 rounded-lg bg-dark-surface hover:bg-dark-hover transition-colors">
+                        <p className="text-sm text-gray-300 flex-1">{suggestion}</p>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleUseSuggestion(suggestion)}
+                          className="text-neon-cyan hover:text-neon-blue ml-2"
+                          data-testid={`button-use-suggestion-${index}`}
+                        >
+                          Use
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center justify-between mt-4">
                 <div className="flex items-center space-x-4">
                   <Button
@@ -135,24 +198,53 @@ export default function CreatePost() {
                     variant="ghost"
                     size="sm"
                     onClick={handleAISuggestClick}
+                    disabled={postSuggestionsQuery.isFetching}
                     className="flex items-center space-x-2 text-gray-400 hover:text-neon-cyan transition-colors"
                     data-testid="button-ai-suggest"
                   >
-                    <Sparkles className="h-4 w-4" />
+                    {postSuggestionsQuery.isFetching ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-4 w-4" />
+                    )}
                     <span className="text-sm">AI Suggest</span>
                   </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleEnhanceContent}
+                    disabled={!content.trim() || enhancePostMutation.isPending}
+                    className="flex items-center space-x-2 text-gray-400 hover:text-neon-purple transition-colors"
+                    data-testid="button-ai-enhance"
+                  >
+                    {enhancePostMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Wand2 className="h-4 w-4" />
+                    )}
+                    <span className="text-sm">AI Enhance</span>
+                  </Button>
                 </div>
-                <Button
-                  type="submit"
-                  disabled={!content.trim() || createPostMutation.isPending}
-                  className="btn-synq"
-                  data-testid="button-create-post"
-                >
-                  {createPostMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  ) : null}
-                  Post
-                </Button>
+                <div className="flex items-center space-x-2">
+                  {showEnhancements && (
+                    <Badge className="bg-neon-purple/20 text-neon-purple border-neon-purple/30">
+                      <CheckCircle className="h-3 w-3 mr-1" />
+                      AI Enhanced
+                    </Badge>
+                  )}
+                  <Button
+                    type="submit"
+                    disabled={!content.trim() || createPostMutation.isPending}
+                    className="btn-synq"
+                    data-testid="button-create-post"
+                  >
+                    {createPostMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    ) : null}
+                    Post
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
