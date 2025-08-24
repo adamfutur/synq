@@ -1,0 +1,263 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { setupAuth } from "./auth";
+import { storage } from "./storage";
+import { insertPostSchema, insertMessageSchema, insertCommentSchema } from "@shared/schema";
+
+export function registerRoutes(app: Express): Server {
+  // Setup authentication routes
+  setupAuth(app);
+
+  // Posts routes
+  app.get("/api/posts", async (req, res) => {
+    try {
+      const posts = await storage.getAllPosts();
+      const postsWithUsers = await Promise.all(
+        posts.map(async (post) => {
+          const user = await storage.getUser(post.userId);
+          const isLiked = req.user ? await storage.isPostLiked(post.id, req.user.id) : false;
+          return { ...post, user, isLiked };
+        })
+      );
+      res.json(postsWithUsers);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch posts" });
+    }
+  });
+
+  app.post("/api/posts", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const validatedData = insertPostSchema.parse({
+        ...req.body,
+        userId: req.user!.id
+      });
+      
+      const post = await storage.createPost(validatedData);
+      const user = await storage.getUser(post.userId);
+      
+      res.status(201).json({ ...post, user, isLiked: false });
+    } catch (error) {
+      res.status(400).json({ message: "Invalid post data" });
+    }
+  });
+
+  app.post("/api/posts/:id/like", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const { id } = req.params;
+      const isLiked = await storage.isPostLiked(id, req.user!.id);
+      
+      if (isLiked) {
+        await storage.unlikePost(id, req.user!.id);
+      } else {
+        await storage.likePost(id, req.user!.id);
+      }
+      
+      const post = await storage.getPost(id);
+      res.json({ liked: !isLiked, likes: post?.likes || 0 });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to toggle like" });
+    }
+  });
+
+  // Comments routes
+  app.get("/api/posts/:id/comments", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const comments = await storage.getCommentsByPost(id);
+      const commentsWithUsers = await Promise.all(
+        comments.map(async (comment) => {
+          const user = await storage.getUser(comment.userId);
+          return { ...comment, user };
+        })
+      );
+      res.json(commentsWithUsers);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch comments" });
+    }
+  });
+
+  app.post("/api/posts/:id/comments", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const { id } = req.params;
+      const validatedData = insertCommentSchema.parse({
+        ...req.body,
+        postId: id,
+        userId: req.user!.id
+      });
+      
+      const comment = await storage.createComment(validatedData);
+      const user = await storage.getUser(comment.userId);
+      
+      res.status(201).json({ ...comment, user });
+    } catch (error) {
+      res.status(400).json({ message: "Invalid comment data" });
+    }
+  });
+
+  // Matches routes
+  app.get("/api/matches/suggestions", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const suggestions = await storage.getSuggestedMatches(req.user!.id);
+      res.json(suggestions);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch match suggestions" });
+    }
+  });
+
+  app.get("/api/matches", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const matches = await storage.getMatches(req.user!.id);
+      res.json(matches);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch matches" });
+    }
+  });
+
+  // Messages routes
+  app.get("/api/conversations", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const conversations = await storage.getConversations(req.user!.id);
+      res.json(conversations);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch conversations" });
+    }
+  });
+
+  app.get("/api/conversations/:userId", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const { userId } = req.params;
+      const messages = await storage.getConversation(req.user!.id, userId);
+      res.json(messages);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch conversation" });
+    }
+  });
+
+  app.post("/api/messages", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const validatedData = insertMessageSchema.parse({
+        ...req.body,
+        senderId: req.user!.id
+      });
+      
+      const message = await storage.createMessage(validatedData);
+      res.status(201).json(message);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid message data" });
+    }
+  });
+
+  // Communities routes
+  app.get("/api/communities", async (req, res) => {
+    try {
+      const communities = await storage.getCommunities();
+      res.json(communities);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch communities" });
+    }
+  });
+
+  app.get("/api/communities/my", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const communities = await storage.getUserCommunities(req.user!.id);
+      res.json(communities);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch user communities" });
+    }
+  });
+
+  app.post("/api/communities/:id/join", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const { id } = req.params;
+      await storage.joinCommunity(req.user!.id, id);
+      res.json({ message: "Successfully joined community" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to join community" });
+    }
+  });
+
+  // Profile routes
+  app.get("/api/profile/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const user = await storage.getUser(id);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Don't return password
+      const { password, ...userProfile } = user;
+      res.json(userProfile);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch profile" });
+    }
+  });
+
+  app.put("/api/profile", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const { name, bio, interests } = req.body;
+      const updatedUser = await storage.updateUser(req.user!.id, {
+        name,
+        bio,
+        interests
+      });
+      
+      if (!updatedUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      const { password, ...userProfile } = updatedUser;
+      res.json(userProfile);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
