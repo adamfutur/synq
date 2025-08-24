@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
-import { MessageSquare, User, Plus, Sparkles, Loader2, Brain } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { MessageSquare, User, Plus, Sparkles, Loader2, Brain, Send } from "lucide-react";
 
 interface Match {
   user: {
@@ -24,8 +25,10 @@ interface MatchCardProps {
 
 export default function MatchCard({ match, showActions = false }: MatchCardProps) {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [showCompatibilityInsights, setShowCompatibilityInsights] = useState(false);
   const [compatibilityData, setCompatibilityData] = useState<any>(null);
+  const [messageText, setMessageText] = useState("");
 
   // AI-powered icebreaker generation
   const icebreakerMutation = useMutation({
@@ -71,6 +74,44 @@ export default function MatchCard({ match, showActions = false }: MatchCardProps
       });
     },
   });
+
+  // Start conversation mutation
+  const startConversationMutation = useMutation({
+    mutationFn: async (initialMessage: string) => {
+      const res = await apiRequest("POST", "/api/conversations/start", {
+        userId: match.user.id,
+        message: initialMessage
+      });
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
+      toast({
+        title: "Message sent!",
+        description: `Your message to ${match.user.name} has been delivered.`,
+      });
+      setLocation("/messages");
+    },
+    onError: () => {
+      toast({
+        title: "Failed to send message",
+        description: "Please try again later.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSendMessage = () => {
+    if (!messageText.trim()) {
+      toast({
+        title: "Message required",
+        description: "Please enter a message to send.",
+        variant: "destructive",
+      });
+      return;
+    }
+    startConversationMutation.mutate(messageText);
+  };
 
   const getCompatibilityColor = (score: number) => {
     if (score >= 90) return "from-green-400 to-blue-500";
@@ -207,29 +248,57 @@ export default function MatchCard({ match, showActions = false }: MatchCardProps
       </div>
       
       {showActions ? (
-        <div className="flex space-x-2">
-          <Button
-            size="sm"
-            onClick={handleMessage}
-            disabled={icebreakerMutation.isPending}
-            className="bg-neon-blue hover:bg-neon-blue/80 text-white"
-            data-testid="button-message-match"
-          >
-            {icebreakerMutation.isPending ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : (
-              <Sparkles className="h-3 w-3" />
-            )}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleViewProfile}
-            className="border-gray-600 text-gray-300 hover:bg-dark-elevated"
-            data-testid="button-view-profile"
-          >
-            <User className="h-3 w-3" />
-          </Button>
+        <div className="space-y-3">
+          <div className="flex space-x-2">
+            <Button
+              size="sm"
+              onClick={() => icebreakerMutation.mutate()}
+              disabled={icebreakerMutation.isPending}
+              className="bg-neon-purple hover:bg-neon-purple/80 text-white flex-1"
+              data-testid="button-ai-icebreaker"
+            >
+              {icebreakerMutation.isPending ? (
+                <Loader2 className="h-3 w-3 animate-spin mr-1" />
+              ) : (
+                <Sparkles className="h-3 w-3 mr-1" />
+              )}
+              AI Icebreaker
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-neon-blue text-neon-blue hover:bg-neon-blue/20"
+              data-testid="button-view-profile"
+            >
+              <User className="h-3 w-3" />
+            </Button>
+          </div>
+          
+          {/* Quick Message Input */}
+          <div className="space-y-2">
+            <textarea
+              placeholder={`Send a message to ${match.user.name}...`}
+              value={messageText}
+              onChange={(e) => setMessageText(e.target.value)}
+              className="w-full p-2 text-sm bg-dark-elevated border border-gray-600 rounded-lg text-white placeholder-gray-400 resize-none"
+              rows={2}
+              data-testid="input-message-text"
+            />
+            <Button
+              size="sm"
+              onClick={handleSendMessage}
+              disabled={startConversationMutation.isPending || !messageText.trim()}
+              className="bg-neon-cyan hover:bg-neon-cyan/80 text-dark-bg w-full"
+              data-testid="button-send-message"
+            >
+              {startConversationMutation.isPending ? (
+                <Loader2 className="h-3 w-3 animate-spin mr-1" />
+              ) : (
+                <Send className="h-3 w-3 mr-1" />
+              )}
+              Send Message
+            </Button>
+          </div>
         </div>
       ) : (
         <Button

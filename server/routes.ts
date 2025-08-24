@@ -180,6 +180,32 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // Start a new conversation
+  app.post("/api/conversations/start", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const { userId, message } = req.body;
+      
+      if (!userId || !message) {
+        return res.status(400).json({ message: "User ID and message are required" });
+      }
+
+      const validatedData = insertMessageSchema.parse({
+        content: message,
+        senderId: req.user!.id,
+        receiverId: userId
+      });
+      
+      const newMessage = await storage.createMessage(validatedData);
+      res.status(201).json(newMessage);
+    } catch (error) {
+      res.status(400).json({ message: "Failed to start conversation" });
+    }
+  });
+
   // Communities routes
   app.get("/api/communities", async (req, res) => {
     try {

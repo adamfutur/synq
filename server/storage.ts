@@ -92,38 +92,264 @@ export class MemStorage implements IStorage {
   }
 
   private async initializeSeedData() {
-    // Create seed users
-    const user1 = await this.createUser({
-      username: "alexrivera",
-      email: "alex@example.com",
-      name: "Alex Rivera",
-      bio: "Photography enthusiast and tech lover",
-      interests: ["photography", "technology", "travel", "hiking"],
-      password: "password123"
-    });
+    // Create diverse seed users
+    const users = [
+      {
+        username: "alexrivera",
+        email: "alex@example.com",
+        name: "Alex Rivera",
+        bio: "Photography enthusiast and tech lover. Always exploring new places with my camera.",
+        interests: ["photography", "technology", "travel", "hiking", "coffee"]
+      },
+      {
+        username: "sarahchen",
+        email: "sarah@example.com", 
+        name: "Sarah Chen",
+        bio: "Nature photographer capturing life's beautiful moments. Wildlife and landscape specialist.",
+        interests: ["photography", "travel", "nature", "art", "wildlife"]
+      },
+      {
+        username: "marcusjohnson",
+        email: "marcus@example.com",
+        name: "Marcus Johnson", 
+        bio: "AI researcher exploring human connections through technology and innovation.",
+        interests: ["technology", "ai", "coding", "innovation", "robotics"]
+      },
+      {
+        username: "emilydavis",
+        email: "emily@example.com",
+        name: "Emily Davis",
+        bio: "Yoga instructor and wellness coach. Helping people find balance and inner peace.",
+        interests: ["yoga", "wellness", "meditation", "fitness", "mindfulness"]
+      },
+      {
+        username: "davidkim",
+        email: "david@example.com",
+        name: "David Kim",
+        bio: "Professional chef specializing in fusion cuisine. Food is my passion and art.",
+        interests: ["cooking", "food", "travel", "culture", "wine"]
+      },
+      {
+        username: "jessicawang",
+        email: "jessica@example.com",
+        name: "Jessica Wang",
+        bio: "Fashion designer and sustainable living advocate. Creating beautiful, eco-friendly designs.",
+        interests: ["fashion", "design", "sustainability", "art", "textiles"]
+      },
+      {
+        username: "ryanmiller",
+        email: "ryan@example.com",
+        name: "Ryan Miller",
+        bio: "Adventure sports enthusiast and mountain climber. Life's too short to stay indoors!",
+        interests: ["climbing", "adventure", "outdoor", "travel", "fitness"]
+      },
+      {
+        username: "oliviabrown",
+        email: "olivia@example.com",
+        name: "Olivia Brown",
+        bio: "Book lover and creative writer. Currently working on my first novel.",
+        interests: ["writing", "literature", "books", "poetry", "creativity"]
+      },
+      {
+        username: "jameslee",
+        email: "james@example.com",
+        name: "James Lee",
+        bio: "Software engineer by day, musician by night. Building apps and making music.",
+        interests: ["programming", "music", "guitar", "technology", "gaming"]
+      },
+      {
+        username: "sophiamartinez",
+        email: "sophia@example.com",
+        name: "Sophia Martinez",
+        bio: "Environmental scientist working on climate solutions. Let's save our planet together!",
+        interests: ["environment", "science", "climate", "nature", "sustainability"]
+      },
+      {
+        username: "danielgarcia",
+        email: "daniel@example.com",
+        name: "Daniel Garcia",
+        bio: "Personal trainer and nutrition coach. Helping people achieve their fitness goals.",
+        interests: ["fitness", "nutrition", "health", "sports", "motivation"]
+      },
+      {
+        username: "mayanadal",
+        email: "maya@example.com",
+        name: "Maya Nadal",
+        bio: "Travel blogger documenting cultures around the world. 50 countries and counting!",
+        interests: ["travel", "culture", "languages", "blogging", "photography"]
+      },
+      {
+        username: "ethanthompson",
+        email: "ethan@example.com",
+        name: "Ethan Thompson",
+        bio: "Gaming streamer and esports enthusiast. Always up for a good match!",
+        interests: ["gaming", "esports", "streaming", "technology", "competition"]
+      },
+      {
+        username: "gracewilson",
+        email: "grace@example.com",
+        name: "Grace Wilson",
+        bio: "Art therapist helping people express themselves through creativity.",
+        interests: ["art", "therapy", "creativity", "psychology", "healing"]
+      },
+      {
+        username: "lucastaylor",
+        email: "lucas@example.com",
+        name: "Lucas Taylor",
+        bio: "Film director and cinematographer. Telling stories through the lens of a camera.",
+        interests: ["film", "cinematography", "storytelling", "art", "technology"]
+      },
+      {
+        username: "ariaanderson",
+        email: "aria@example.com",
+        name: "Aria Anderson",
+        bio: "Veterinarian and animal lover. Dedicated to the health and welfare of all creatures.",
+        interests: ["animals", "veterinary", "nature", "care", "science"]
+      },
+      {
+        username: "noahwhite",
+        email: "noah@example.com",
+        name: "Noah White",
+        bio: "Architect designing sustainable and beautiful spaces for modern living.",
+        interests: ["architecture", "design", "sustainability", "art", "innovation"]
+      },
+      {
+        username: "zoeharris",
+        email: "zoe@example.com",
+        name: "Zoe Harris",
+        bio: "Social media strategist and digital marketing expert. Building brands online.",
+        interests: ["marketing", "social-media", "branding", "creativity", "technology"]
+      },
+      {
+        username: "calebclark",
+        email: "caleb@example.com",
+        name: "Caleb Clark",
+        bio: "Stand-up comedian spreading laughter one joke at a time. Life's better with humor!",
+        interests: ["comedy", "entertainment", "performance", "writing", "humor"]
+      },
+      {
+        username: "lilaroberts",
+        email: "lila@example.com",
+        name: "Lila Roberts",
+        bio: "Botanical illustrator capturing the beauty of plants through detailed artwork.",
+        interests: ["botany", "illustration", "art", "nature", "science"]
+      }
+    ];
 
-    const user2 = await this.createUser({
-      username: "sarahchen",
-      email: "sarah@example.com", 
-      name: "Sarah Chen",
-      bio: "Nature photographer capturing life's beautiful moments",
-      interests: ["photography", "travel", "nature", "art"],
-      password: "password123"
-    });
+    const createdUsers = [];
+    for (const userData of users) {
+      const user = await this.createUser({
+        ...userData,
+        password: "password123"
+      });
+      createdUsers.push(user);
+    }
 
-    const user3 = await this.createUser({
-      username: "marcusjohnson",
-      email: "marcus@example.com",
-      name: "Marcus Johnson", 
-      bio: "AI researcher exploring human connections",
-      interests: ["technology", "ai", "coding", "innovation"],
-      password: "password123"
-    });
+    // Create sample conversations and messages
+    await this.createSampleMessages(createdUsers);
 
     // Create communities
     await this.createCommunity("Photography Enthusiasts", "photography");
     await this.createCommunity("AI & Innovation", "technology");
     await this.createCommunity("Travel Adventurers", "travel");
+    await this.createCommunity("Fitness & Wellness", "fitness");
+    await this.createCommunity("Creative Writers", "writing");
+    await this.createCommunity("Sustainable Living", "sustainability");
+    await this.createCommunity("Food & Cooking", "cooking");
+    await this.createCommunity("Outdoor Adventures", "outdoor");
+  }
+
+  private async createSampleMessages(users: User[]) {
+    // Create interesting conversations between users
+    const conversations = [
+      {
+        users: [users[0], users[1]], // Alex & Sarah (both photographers)
+        messages: [
+          { sender: 0, content: "Hey Sarah! Loved your latest nature shots on the feed. The lighting in that forest photo was incredible!" },
+          { sender: 1, content: "Thank you so much Alex! I've been following your urban photography too - your street portraits have such amazing emotion." },
+          { sender: 0, content: "Thanks! I'm actually planning a photography trip to the mountains next month. Would love some tips on landscape photography." },
+          { sender: 1, content: "I'd be happy to help! The golden hour is everything for landscapes. Also, try using a polarizing filter for those crisp skies." },
+          { sender: 0, content: "Great advice! Maybe we could plan a photo walk together sometime?" }
+        ]
+      },
+      {
+        users: [users[2], users[8]], // Marcus & James (tech enthusiasts)
+        messages: [
+          { sender: 0, content: "Hi James! Saw your latest app project - the UI design is really clean. What framework did you use?" },
+          { sender: 1, content: "Hey Marcus! Thanks! I used React with TypeScript. Your AI research posts are fascinating - working on anything exciting?" },
+          { sender: 0, content: "Always! Currently exploring neural networks for natural language processing. Music and code - interesting combo!" },
+          { sender: 1, content: "Music actually helps me think through complex algorithms. The patterns in music relate to programming logic in surprising ways." }
+        ]
+      },
+      {
+        users: [users[3], users[10]], // Emily & Daniel (fitness enthusiasts)
+        messages: [
+          { sender: 0, content: "Hi Daniel! Your workout videos are so motivating. I've been incorporating some of your strength training into my yoga classes." },
+          { sender: 1, content: "That's awesome Emily! Yoga and strength training complement each other perfectly. Your mindfulness approach really resonates with my clients." },
+          { sender: 0, content: "We should collaborate sometime! A yoga-strength fusion class could be amazing." },
+          { sender: 1, content: "I love that idea! Let's brainstorm some routines that combine flexibility with functional strength." }
+        ]
+      },
+      {
+        users: [users[4], users[11]], // David & Maya (travel & culture)
+        messages: [
+          { sender: 0, content: "Maya, your travel blog about street food in Thailand made me so hungry! As a chef, I'm dying to try those flavor combinations." },
+          { sender: 1, content: "David! The food there was incredible. I actually documented some recipes - would love to share them with a real chef for interpretation!" },
+          { sender: 0, content: "That would be amazing! I'm always looking for authentic inspiration for my fusion menu." }
+        ]
+      },
+      {
+        users: [users[5], users[13]], // Jessica & Grace (design & art)
+        messages: [
+          { sender: 0, content: "Grace, your art therapy work is so important. I've been thinking about how sustainable fashion could incorporate therapeutic design elements." },
+          { sender: 1, content: "Jessica! That's such a beautiful concept - clothing that heals. Color therapy in fashion could be incredibly powerful." },
+          { sender: 0, content: "Exactly! Imagine garments designed not just to look good, but to help people feel better about themselves." }
+        ]
+      },
+      {
+        users: [users[6], users[15]], // Ryan & Aria (outdoor enthusiasts)
+        messages: [
+          { sender: 0, content: "Aria, I saw your post about wildlife conservation. On my climbing trips, I've noticed changes in mountain ecosystems." },
+          { sender: 1, content: "Ryan, that's so valuable! Climbers often see environmental changes before scientists do. Would you consider documenting what you observe?" },
+          { sender: 0, content: "Absolutely! Adventure sports communities should be more involved in conservation efforts." }
+        ]
+      },
+      {
+        users: [users[7], users[14]], // Olivia & Lucas (storytellers)
+        messages: [
+          { sender: 0, content: "Lucas, your short films capture such raw human emotion. As a writer, I'm curious about your storytelling process." },
+          { sender: 1, content: "Olivia! Visual and written storytelling share so much DNA. I actually outline my films like chapters in a novel." },
+          { sender: 0, content: "That's fascinating! I've been experimenting with visual elements in my writing - maybe we could collaborate on something?" },
+          { sender: 1, content: "I'd love that! A literary adaptation could be an amazing project." }
+        ]
+      },
+      {
+        users: [users[9], users[16]], // Sophia & Noah (sustainability)
+        messages: [
+          { sender: 0, content: "Noah, your sustainable architecture designs give me hope! We need more builders thinking about environmental impact." },
+          { sender: 1, content: "Sophia, your climate research informs everything I design. Science and architecture must work together for a sustainable future." },
+          { sender: 0, content: "Exactly! Would love to discuss how building design can actually help reverse climate change." }
+        ]
+      }
+    ];
+
+    // Create the messages
+    for (const conversation of conversations) {
+      for (let i = 0; i < conversation.messages.length; i++) {
+        const msg = conversation.messages[i];
+        const sender = conversation.users[msg.sender];
+        const receiver = conversation.users[1 - msg.sender];
+        
+        await this.createMessage({
+          content: msg.content,
+          senderId: sender.id,
+          receiverId: receiver.id
+        });
+        
+        // Add small delay between messages to make timestamps realistic
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    }
   }
 
   async getUser(id: string): Promise<User | undefined> {
