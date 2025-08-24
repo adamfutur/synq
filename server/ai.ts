@@ -310,6 +310,322 @@ Flag inappropriate content including: hate speech, harassment, explicit content,
   }
 }
 
+// AI-powered semantic matching using NLP
+export async function findSemanticMatches(currentUser: User, allUsers: User[]): Promise<{
+  user: User;
+  compatibility: number;
+  semanticScore: number;
+  matchReasons: string[];
+  conversationStarters: string[];
+}[]> {
+  try {
+    const otherUsers = allUsers.filter(u => u.id !== currentUser.id);
+    const matchPromises = otherUsers.map(async (user) => {
+      const prompt = `Analyze the compatibility between two users using advanced NLP and semantic understanding.
+
+User 1: ${currentUser.name}
+Bio: ${currentUser.bio || "No bio"}
+Interests: ${currentUser.interests?.join(", ") || "None"}
+
+User 2: ${user.name}
+Bio: ${user.bio || "No bio"}
+Interests: ${user.interests?.join(", ") || "None"}
+
+Provide a comprehensive analysis as JSON:
+{
+  "semanticScore": number (0-100, semantic similarity of interests and personality),
+  "compatibilityScore": number (0-100, overall compatibility for friendship/relationship),
+  "matchReasons": ["3 specific reasons why they would connect well"],
+  "conversationStarters": ["3 natural conversation openers based on their profiles"]
+}
+
+Consider personality traits, communication styles, shared values, complementary interests, and potential for meaningful connection.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-pro",
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "object",
+            properties: {
+              semanticScore: { type: "number" },
+              compatibilityScore: { type: "number" },
+              matchReasons: {
+                type: "array",
+                items: { type: "string" }
+              },
+              conversationStarters: {
+                type: "array",
+                items: { type: "string" }
+              }
+            },
+            required: ["semanticScore", "compatibilityScore", "matchReasons", "conversationStarters"]
+          }
+        },
+        contents: prompt,
+      });
+
+      const result = JSON.parse(response.text || "{}");
+      
+      return {
+        user,
+        compatibility: Math.min(100, Math.max(0, result.compatibilityScore || 50)),
+        semanticScore: Math.min(100, Math.max(0, result.semanticScore || 50)),
+        matchReasons: Array.isArray(result.matchReasons) ? result.matchReasons.slice(0, 3) : [],
+        conversationStarters: Array.isArray(result.conversationStarters) ? result.conversationStarters.slice(0, 3) : []
+      };
+    });
+
+    const matches = await Promise.all(matchPromises);
+    return matches
+      .filter(match => match.compatibility > 30) // Filter low compatibility
+      .sort((a, b) => (b.compatibility + b.semanticScore) - (a.compatibility + a.semanticScore))
+      .slice(0, 10); // Top 10 matches
+  } catch (error) {
+    console.error("Error finding semantic matches:", error);
+    return [];
+  }
+}
+
+// AI-powered message composition assistant
+export async function assistMessageWriting({
+  messageContext,
+  recipientProfile,
+  senderProfile,
+  conversationHistory,
+  messageIntent
+}: {
+  messageContext: string;
+  recipientProfile: User;
+  senderProfile: User;
+  conversationHistory?: string[];
+  messageIntent: "greeting" | "question" | "response" | "follow_up" | "compliment" | "casual";
+}): Promise<{
+  suggestions: string[];
+  improvedMessage?: string;
+  toneAnalysis: {
+    currentTone: string;
+    suggestedTone: string;
+    adjustments: string[];
+  };
+  engagementTips: string[];
+}> {
+  try {
+    const historyContext = conversationHistory?.length 
+      ? `\n\nConversation history (last ${conversationHistory.length} messages):\n${conversationHistory.join("\n")}`
+      : "\n\nThis is the start of the conversation.";
+
+    const prompt = `You are an AI communication coach helping someone write a message on a social platform called Synq.
+
+Sender: ${senderProfile.name}
+Bio: ${senderProfile.bio || "No bio"}
+Interests: ${senderProfile.interests?.join(", ") || "None"}
+
+Recipient: ${recipientProfile.name}
+Bio: ${recipientProfile.bio || "No bio"}
+Interests: ${recipientProfile.interests?.join(", ") || "None"}
+
+Draft message: "${messageContext}"
+Message intent: ${messageIntent}${historyContext}
+
+Provide comprehensive assistance as JSON:
+{
+  "suggestions": ["3 alternative message versions with different approaches"],
+  "improvedMessage": "enhanced version of the original message",
+  "toneAnalysis": {
+    "currentTone": "description of current message tone",
+    "suggestedTone": "recommended tone for this context",
+    "adjustments": ["specific improvements to make"]
+  },
+  "engagementTips": ["3 tips to increase response likelihood"]
+}
+
+Make messages natural, engaging, and appropriate for the relationship stage. Consider shared interests and personality compatibility.`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-pro",
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "object",
+          properties: {
+            suggestions: {
+              type: "array",
+              items: { type: "string" }
+            },
+            improvedMessage: { type: "string" },
+            toneAnalysis: {
+              type: "object",
+              properties: {
+                currentTone: { type: "string" },
+                suggestedTone: { type: "string" },
+                adjustments: {
+                  type: "array",
+                  items: { type: "string" }
+                }
+              },
+              required: ["currentTone", "suggestedTone", "adjustments"]
+            },
+            engagementTips: {
+              type: "array",
+              items: { type: "string" }
+            }
+          },
+          required: ["suggestions", "improvedMessage", "toneAnalysis", "engagementTips"]
+        }
+      },
+      contents: prompt,
+    });
+
+    const result = JSON.parse(response.text || "{}");
+    
+    return {
+      suggestions: Array.isArray(result.suggestions) ? result.suggestions.slice(0, 3) : [],
+      improvedMessage: result.improvedMessage || messageContext,
+      toneAnalysis: {
+        currentTone: result.toneAnalysis?.currentTone || "neutral",
+        suggestedTone: result.toneAnalysis?.suggestedTone || "friendly",
+        adjustments: Array.isArray(result.toneAnalysis?.adjustments) 
+          ? result.toneAnalysis.adjustments.slice(0, 3) 
+          : []
+      },
+      engagementTips: Array.isArray(result.engagementTips) ? result.engagementTips.slice(0, 3) : []
+    };
+  } catch (error) {
+    console.error("Error assisting message writing:", error);
+    return {
+      suggestions: [],
+      improvedMessage: messageContext,
+      toneAnalysis: {
+        currentTone: "neutral",
+        suggestedTone: "friendly",
+        adjustments: []
+      },
+      engagementTips: []
+    };
+  }
+}
+
+// AI conversation analysis and response suggestions
+export async function analyzeConversationAndSuggestResponses({
+  conversationHistory,
+  currentUser,
+  otherUser
+}: {
+  conversationHistory: Array<{ content: string; senderId: string; createdAt: string }>;
+  currentUser: User;
+  otherUser: User;
+}): Promise<{
+  conversationSummary: string;
+  suggestedResponses: string[];
+  conversationHealth: {
+    score: number;
+    insights: string[];
+    improvementTips: string[];
+  };
+  nextTopicSuggestions: string[];
+}> {
+  try {
+    const formattedHistory = conversationHistory
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+      .map(msg => `${msg.senderId === currentUser.id ? currentUser.name : otherUser.name}: ${msg.content}`)
+      .join("\n");
+
+    const prompt = `Analyze this conversation between two users on Synq social platform and provide intelligent response suggestions.
+
+User 1: ${currentUser.name}
+Bio: ${currentUser.bio || "No bio"}
+Interests: ${currentUser.interests?.join(", ") || "None"}
+
+User 2: ${otherUser.name}
+Bio: ${otherUser.bio || "No bio"}
+Interests: ${otherUser.interests?.join(", ") || "None"}
+
+Conversation History:\n${formattedHistory}
+
+Provide comprehensive analysis as JSON:
+{
+  "conversationSummary": "brief summary of conversation flow and key topics",
+  "suggestedResponses": ["3 contextual response suggestions for ${currentUser.name}"],
+  "conversationHealth": {
+    "score": number (0-100, how well the conversation is going),
+    "insights": ["observations about conversation dynamics"],
+    "improvementTips": ["suggestions to improve conversation quality"]
+  },
+  "nextTopicSuggestions": ["3 new topics to explore based on shared interests"]
+}
+
+Consider conversation flow, engagement levels, shared interests, and relationship building.`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-pro",
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "object",
+          properties: {
+            conversationSummary: { type: "string" },
+            suggestedResponses: {
+              type: "array",
+              items: { type: "string" }
+            },
+            conversationHealth: {
+              type: "object",
+              properties: {
+                score: { type: "number" },
+                insights: {
+                  type: "array",
+                  items: { type: "string" }
+                },
+                improvementTips: {
+                  type: "array",
+                  items: { type: "string" }
+                }
+              },
+              required: ["score", "insights", "improvementTips"]
+            },
+            nextTopicSuggestions: {
+              type: "array",
+              items: { type: "string" }
+            }
+          },
+          required: ["conversationSummary", "suggestedResponses", "conversationHealth", "nextTopicSuggestions"]
+        }
+      },
+      contents: prompt,
+    });
+
+    const result = JSON.parse(response.text || "{}");
+    
+    return {
+      conversationSummary: result.conversationSummary || "Conversation analysis unavailable",
+      suggestedResponses: Array.isArray(result.suggestedResponses) 
+        ? result.suggestedResponses.slice(0, 3) : [],
+      conversationHealth: {
+        score: Math.min(100, Math.max(0, result.conversationHealth?.score || 50)),
+        insights: Array.isArray(result.conversationHealth?.insights) 
+          ? result.conversationHealth.insights.slice(0, 3) : [],
+        improvementTips: Array.isArray(result.conversationHealth?.improvementTips) 
+          ? result.conversationHealth.improvementTips.slice(0, 3) : []
+      },
+      nextTopicSuggestions: Array.isArray(result.nextTopicSuggestions) 
+        ? result.nextTopicSuggestions.slice(0, 3) : []
+    };
+  } catch (error) {
+    console.error("Error analyzing conversation:", error);
+    return {
+      conversationSummary: "Unable to analyze conversation at the moment",
+      suggestedResponses: [],
+      conversationHealth: {
+        score: 50,
+        insights: [],
+        improvementTips: []
+      },
+      nextTopicSuggestions: []
+    };
+  }
+}
+
 // Generate personalized interest recommendations
 export async function suggestInterests(user: User, allUsers: User[]): Promise<string[]> {
   try {
@@ -364,5 +680,132 @@ Return only a JSON array of strings: ["interest1", "interest2", "interest3", "in
   } catch (error) {
     console.error("Error suggesting interests:", error);
     return [];
+  }
+}
+
+// AI-powered profile optimization suggestions
+export async function optimizeUserProfile(user: User, allUsers: User[]): Promise<{
+  bioSuggestions: string[];
+  interestOptimization: {
+    recommended: string[];
+    reasons: string[];
+  };
+  profileStrength: {
+    score: number;
+    strengths: string[];
+    improvements: string[];
+  };
+}> {
+  try {
+    const otherProfiles = allUsers
+      .filter(u => u.id !== user.id && (u.bio || (u.interests && u.interests.length > 0)))
+      .map(u => `${u.name}: ${u.bio || ""} | Interests: ${u.interests?.join(", ") || "None"}`)
+      .slice(0, 20);
+
+    const prompt = `Analyze and optimize a user profile on the Synq social platform using successful profile patterns.
+
+Current Profile:
+Name: ${user.name}
+Bio: ${user.bio || "No bio"}
+Interests: ${user.interests?.join(", ") || "None"}
+Synq Score: ${user.synqScore || 0}
+
+Successful profile examples from platform:\n${otherProfiles.join("\n")}
+
+Provide optimization recommendations as JSON:
+{
+  "bioSuggestions": ["3 improved bio versions that maintain authenticity"],
+  "interestOptimization": {
+    "recommended": ["interests to add for better connections"],
+    "reasons": ["why each recommended interest would help"]
+  },
+  "profileStrength": {
+    "score": number (0-100, current profile strength),
+    "strengths": ["what's already working well"],
+    "improvements": ["specific areas to enhance"]
+  }
+}
+
+Focus on authenticity, connection potential, and engagement optimization.`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-pro",
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "object",
+          properties: {
+            bioSuggestions: {
+              type: "array",
+              items: { type: "string" }
+            },
+            interestOptimization: {
+              type: "object",
+              properties: {
+                recommended: {
+                  type: "array",
+                  items: { type: "string" }
+                },
+                reasons: {
+                  type: "array",
+                  items: { type: "string" }
+                }
+              },
+              required: ["recommended", "reasons"]
+            },
+            profileStrength: {
+              type: "object",
+              properties: {
+                score: { type: "number" },
+                strengths: {
+                  type: "array",
+                  items: { type: "string" }
+                },
+                improvements: {
+                  type: "array",
+                  items: { type: "string" }
+                }
+              },
+              required: ["score", "strengths", "improvements"]
+            }
+          },
+          required: ["bioSuggestions", "interestOptimization", "profileStrength"]
+        }
+      },
+      contents: prompt,
+    });
+
+    const result = JSON.parse(response.text || "{}");
+    
+    return {
+      bioSuggestions: Array.isArray(result.bioSuggestions) ? result.bioSuggestions.slice(0, 3) : [],
+      interestOptimization: {
+        recommended: Array.isArray(result.interestOptimization?.recommended) 
+          ? result.interestOptimization.recommended.slice(0, 5) : [],
+        reasons: Array.isArray(result.interestOptimization?.reasons) 
+          ? result.interestOptimization.reasons.slice(0, 5) : []
+      },
+      profileStrength: {
+        score: Math.min(100, Math.max(0, result.profileStrength?.score || 50)),
+        strengths: Array.isArray(result.profileStrength?.strengths) 
+          ? result.profileStrength.strengths.slice(0, 3) : [],
+        improvements: Array.isArray(result.profileStrength?.improvements) 
+          ? result.profileStrength.improvements.slice(0, 3) : []
+      }
+    };
+  } catch (error) {
+    console.error("Error optimizing profile:", error);
+    return {
+      bioSuggestions: [],
+      interestOptimization: {
+        recommended: [],
+        reasons: []
+      },
+      profileStrength: {
+        score: 50,
+        strengths: [],
+        improvements: []
+      }
+    };
   }
 }

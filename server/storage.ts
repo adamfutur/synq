@@ -145,7 +145,7 @@ export class MemStorage implements IStorage {
       id,
       bio: insertUser.bio || null,
       avatar: insertUser.avatar || null,
-      interests: insertUser.interests || null,
+      interests: Array.isArray(insertUser.interests) ? insertUser.interests : null,
       createdAt: new Date(),
       synqScore: Math.floor(Math.random() * 40) + 60 // Random score 60-100
     };

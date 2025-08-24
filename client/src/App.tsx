@@ -11,6 +11,7 @@ import HomePage from "@/pages/home-page";
 import ProfilePage from "@/pages/profile-page";
 import MessagesPage from "@/pages/messages-page";
 import MatchesPage from "@/pages/matches-page";
+import AIMatchesPage from "@/pages/ai-matches-page";
 import CommunitiesPage from "@/pages/communities-page";
 import InsightsPage from "@/pages/insights-page";
 
@@ -21,6 +22,7 @@ function Router() {
       <ProtectedRoute path="/profile" component={ProfilePage} />
       <ProtectedRoute path="/messages" component={MessagesPage} />
       <ProtectedRoute path="/matches" component={MatchesPage} />
+      <ProtectedRoute path="/ai-matches" component={AIMatchesPage} />
       <ProtectedRoute path="/communities" component={CommunitiesPage} />
       <ProtectedRoute path="/insights" component={InsightsPage} />
       <Route path="/auth" component={AuthPage} />

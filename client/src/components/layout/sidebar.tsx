@@ -9,12 +9,14 @@ import {
   BarChart3, 
   User, 
   LogOut,
-  FolderSync
+  FolderSync,
+  Brain
 } from "lucide-react";
 
 const navigationItems = [
   { path: "/", icon: Home, label: "Feed", badge: null },
   { path: "/matches", icon: Heart, label: "Matches", badge: "3" },
+  { path: "/ai-matches", icon: Brain, label: "AI Matches", badge: "AI" },
   { path: "/messages", icon: MessageSquare, label: "Messages", badge: "12" },
   { path: "/communities", icon: Users, label: "Communities", badge: null },
   { path: "/insights", icon: BarChart3, label: "Insights", badge: null },

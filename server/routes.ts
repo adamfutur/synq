@@ -359,6 +359,91 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // AI-powered semantic matching
+  app.get("/api/ai/semantic-matches", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const allUsers = await storage.getAllUsers();
+      const semanticMatches = await ai.findSemanticMatches(req.user!, allUsers);
+      res.json({ matches: semanticMatches });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to find semantic matches" });
+    }
+  });
+
+  // AI message writing assistance
+  app.post("/api/ai/assist-message", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const { messageContext, recipientId, messageIntent, conversationHistory } = req.body;
+      const recipient = await storage.getUser(recipientId);
+      
+      if (!recipient) {
+        return res.status(404).json({ message: "Recipient not found" });
+      }
+
+      const assistance = await ai.assistMessageWriting({
+        messageContext,
+        recipientProfile: recipient,
+        senderProfile: req.user!,
+        conversationHistory,
+        messageIntent: messageIntent || "casual"
+      });
+      
+      res.json(assistance);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to assist with message writing" });
+    }
+  });
+
+  // AI conversation analysis
+  app.post("/api/ai/analyze-conversation", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const { otherUserId } = req.body;
+      const otherUser = await storage.getUser(otherUserId);
+      
+      if (!otherUser) {
+        return res.status(404).json({ message: "Other user not found" });
+      }
+
+      const conversationHistory = await storage.getConversation(req.user!.id, otherUserId);
+      const analysis = await ai.analyzeConversationAndSuggestResponses({
+        conversationHistory,
+        currentUser: req.user!,
+        otherUser
+      });
+      
+      res.json(analysis);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to analyze conversation" });
+    }
+  });
+
+  // AI profile optimization
+  app.get("/api/ai/optimize-profile", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const allUsers = await storage.getAllUsers();
+      const optimization = await ai.optimizeUserProfile(req.user!, allUsers);
+      res.json(optimization);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to optimize profile" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
