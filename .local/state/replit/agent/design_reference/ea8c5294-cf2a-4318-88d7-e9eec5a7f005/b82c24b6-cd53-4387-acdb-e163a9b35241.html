@@ -1,0 +1,665 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Synq - AI-Powered Social Media Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        'inter': ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'dark-bg': '#0F0F23',
+                        'dark-surface': '#1A1B2E',
+                        'dark-elevated': '#252650',
+                        'neon-cyan': '#00D9FF',
+                        'neon-purple': '#7C3AED',
+                        'neon-blue': '#3B82F6',
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'bounce-subtle': 'bounce 2s infinite',
+                        'gradient': 'gradient 3s ease infinite',
+                    },
+                    keyframes: {
+                        gradient: {
+                            '0%, 100%': { 'background-position': '0% 50%' },
+                            '50%': { 'background-position': '100% 50%' },
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        .glass-morphism {
+            background: rgba(26, 27, 46, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .gradient-text {
+            background: linear-gradient(45deg, #7C3AED, #3B82F6, #00D9FF);
+            background-size: 200% 200%;
+            animation: gradient 3s ease infinite;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .neon-glow {
+            box-shadow: 0 0 20px rgba(0, 217, 255, 0.3);
+        }
+        .synq-gradient {
+            background: linear-gradient(135deg, #7C3AED 0%, #3B82F6 50%, #00D9FF 100%);
+        }
+    </style>
+</head>
+
+<body class="bg-dark-bg text-gray-200 font-inter overflow-x-hidden">
+    <!-- @COMPONENT: AppLayout [Main application wrapper] -->
+    <div class="min-h-screen flex">
+        
+        <!-- @COMPONENT: Sidebar [Navigation menu] -->
+        <aside class="w-64 bg-dark-surface border-r border-gray-700 fixed left-0 top-0 h-full z-20">
+            <div class="p-6">
+                <!-- Logo -->
+                <div class="flex items-center space-x-3 mb-8">
+                    <div class="w-10 h-10 synq-gradient rounded-xl flex items-center justify-center">
+                        <i class="fas fa-sync-alt text-white text-lg"></i>
+                    </div>
+                    <h1 class="text-2xl font-bold gradient-text">Synq</h1>
+                </div>
+
+                <!-- Navigation -->
+                <nav class="space-y-2">
+                    <a href="#" class="nav-item active flex items-center space-x-3 px-4 py-3 rounded-xl bg-gradient-to-r from-neon-purple to-neon-blue text-white">
+                        <i class="fas fa-home"></i>
+                        <span class="font-medium">Feed</span>
+                    </a>
+                    <a href="#" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-300 hover:bg-dark-elevated transition-colors">
+                        <i class="fas fa-heart"></i>
+                        <span class="font-medium">Matches</span>
+                        <span class="ml-auto bg-neon-cyan text-dark-bg px-2 py-1 rounded-full text-xs font-bold">3</span>
+                    </a>
+                    <a href="#" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-300 hover:bg-dark-elevated transition-colors">
+                        <i class="fas fa-comments"></i>
+                        <span class="font-medium">Messages</span>
+                        <span class="ml-auto bg-red-500 text-white px-2 py-1 rounded-full text-xs font-bold">12</span>
+                    </a>
+                    <a href="#" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-300 hover:bg-dark-elevated transition-colors">
+                        <i class="fas fa-users"></i>
+                        <span class="font-medium">Communities</span>
+                    </a>
+                    <a href="#" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-300 hover:bg-dark-elevated transition-colors">
+                        <i class="fas fa-chart-line"></i>
+                        <span class="font-medium">Insights</span>
+                    </a>
+                    <a href="#" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-300 hover:bg-dark-elevated transition-colors">
+                        <i class="fas fa-user"></i>
+                        <span class="font-medium">Profile</span>
+                    </a>
+                </nav>
+
+                <!-- Current User -->
+                <div class="absolute bottom-6 left-6 right-6">
+                    <div class="glass-morphism rounded-xl p-4">
+                        <div class="flex items-center space-x-3">
+                            <!-- Profile picture of a young professional with a friendly smile -->
+                            <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=200&h=200" alt="User profile" class="w-10 h-10 rounded-full object-cover">
+                            <div class="flex-1 min-w-0">
+                                <p class="text-sm font-medium text-white truncate" data-bind="currentUser.name">Alex Rivera</p>
+                                <p class="text-xs text-gray-400">Synq Score: <span class="text-neon-cyan font-bold">92%</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+        <!-- @END_COMPONENT: Sidebar -->
+
+        <!-- @COMPONENT: MainContent [Primary content area] -->
+        <main class="flex-1 ml-64 min-h-screen">
+            <div class="flex">
+                
+                <!-- @COMPONENT: FeedSection [Posts and interactions] -->
+                <div class="flex-1 max-w-2xl mx-auto p-6">
+                    
+                    <!-- Create Post -->
+                    <div class="glass-morphism rounded-2xl p-6 mb-6">
+                        <div class="flex items-start space-x-4">
+                            <!-- Profile picture of a young professional with a friendly smile -->
+                            <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=200&h=200" alt="User profile" class="w-12 h-12 rounded-full object-cover">
+                            <div class="flex-1">
+                                <textarea placeholder="What's on your mind, Alex?" class="w-full bg-dark-elevated border border-gray-600 rounded-xl p-4 text-gray-200 placeholder-gray-400 resize-none focus:border-neon-blue focus:ring-1 focus:ring-neon-blue transition-colors" rows="3" data-implementation="Should expand on focus and implement auto-resize"></textarea>
+                                <div class="flex items-center justify-between mt-4">
+                                    <div class="flex items-center space-x-4">
+                                        <button class="flex items-center space-x-2 text-gray-400 hover:text-neon-blue transition-colors">
+                                            <i class="fas fa-image"></i>
+                                            <span class="text-sm">Photo</span>
+                                        </button>
+                                        <button class="flex items-center space-x-2 text-gray-400 hover:text-neon-purple transition-colors">
+                                            <i class="fas fa-smile"></i>
+                                            <span class="text-sm">Mood</span>
+                                        </button>
+                                        <button class="flex items-center space-x-2 text-gray-400 hover:text-neon-cyan transition-colors">
+                                            <i class="fas fa-magic"></i>
+                                            <span class="text-sm">AI Suggest</span>
+                                        </button>
+                                    </div>
+                                    <button class="synq-gradient px-6 py-2 rounded-xl text-white font-medium hover:shadow-lg transform hover:scale-105 transition-all duration-200" data-event="click:handleCreatePost">
+                                        Post
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Posts Feed -->
+                    <div class="space-y-6">
+                        
+                        <!-- @MAP: posts.map(post => ( -->
+                        <!-- Post 1 -->
+                        <article class="glass-morphism rounded-2xl p-6">
+                            <div class="flex items-start space-x-4 mb-4">
+                                <!-- Profile picture of a woman with curly hair smiling -->
+                                <img src="https://images.unsplash.com/photo-1438761681033-6461ffad8d80?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=200&h=200" alt="Sarah Chen profile" class="w-12 h-12 rounded-full object-cover">
+                                <div class="flex-1">
+                                    <div class="flex items-center space-x-2">
+                                        <h3 class="font-semibold text-white" data-bind="post.user.name">Sarah Chen</h3>
+                                        <span class="px-2 py-1 bg-gradient-to-r from-green-400 to-blue-400 text-xs rounded-full text-white font-medium">95% Match</span>
+                                        <span class="text-gray-400 text-sm" data-bind="post.timestamp">2h ago</span>
+                                    </div>
+                                    <div class="flex flex-wrap gap-2 mt-2">
+                                        <span class="px-2 py-1 bg-neon-purple bg-opacity-20 text-neon-purple rounded-full text-xs">#photography</span>
+                                        <span class="px-2 py-1 bg-neon-blue bg-opacity-20 text-neon-blue rounded-full text-xs">#travel</span>
+                                        <span class="px-2 py-1 bg-neon-cyan bg-opacity-20 text-neon-cyan rounded-full text-xs">#nature</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-4">
+                                <p class="text-gray-200 mb-4" data-bind="post.content">Just captured this amazing sunset during my hiking trip! The way the light hits the mountains is absolutely breathtaking. Nature never fails to inspire my photography. 📸✨</p>
+                                
+                                <!-- Beautiful mountain landscape during golden hour with vibrant sunset colors -->
+                                <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=800&h=600" alt="Mountain sunset landscape" class="w-full h-64 object-cover rounded-xl">
+                            </div>
+                            
+                            <div class="flex items-center justify-between border-t border-gray-600 pt-4">
+                                <div class="flex items-center space-x-6">
+                                    <button class="flex items-center space-x-2 text-gray-400 hover:text-red-400 transition-colors" data-event="click:handleLike">
+                                        <i class="fas fa-heart"></i>
+                                        <span class="text-sm" data-bind="post.likes">247 likes</span>
+                                    </button>
+                                    <button class="flex items-center space-x-2 text-gray-400 hover:text-neon-blue transition-colors" data-event="click:handleComment">
+                                        <i class="fas fa-comment"></i>
+                                        <span class="text-sm" data-bind="post.comments">32 comments</span>
+                                    </button>
+                                    <button class="flex items-center space-x-2 text-gray-400 hover:text-neon-purple transition-colors">
+                                        <i class="fas fa-share"></i>
+                                        <span class="text-sm">Share</span>
+                                    </button>
+                                </div>
+                                <button class="text-neon-cyan hover:text-neon-blue transition-colors">
+                                    <i class="fas fa-sync-alt"></i>
+                                    <span class="ml-1 text-sm">Synq</span>
+                                </button>
+                            </div>
+                        </article>
+
+                        <!-- Post 2 -->
+                        <article class="glass-morphism rounded-2xl p-6">
+                            <div class="flex items-start space-x-4 mb-4">
+                                <!-- Profile picture of a young man with glasses and a beard -->
+                                <img src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=200&h=200" alt="Marcus Johnson profile" class="w-12 h-12 rounded-full object-cover">
+                                <div class="flex-1">
+                                    <div class="flex items-center space-x-2">
+                                        <h3 class="font-semibold text-white" data-bind="post.user.name">Marcus Johnson</h3>
+                                        <span class="px-2 py-1 bg-gradient-to-r from-yellow-400 to-orange-400 text-xs rounded-full text-white font-medium">78% Match</span>
+                                        <span class="text-gray-400 text-sm" data-bind="post.timestamp">4h ago</span>
+                                    </div>
+                                    <div class="flex flex-wrap gap-2 mt-2">
+                                        <span class="px-2 py-1 bg-neon-purple bg-opacity-20 text-neon-purple rounded-full text-xs">#coding</span>
+                                        <span class="px-2 py-1 bg-neon-blue bg-opacity-20 text-neon-blue rounded-full text-xs">#ai</span>
+                                        <span class="px-2 py-1 bg-neon-cyan bg-opacity-20 text-neon-cyan rounded-full text-xs">#innovation</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-4">
+                                <p class="text-gray-200 mb-4" data-bind="post.content">Working on a fascinating AI project that analyzes human connections and compatibility patterns. The intersection of technology and human psychology is mind-blowing! 🤖💡</p>
+                            </div>
+                            
+                            <div class="flex items-center justify-between border-t border-gray-600 pt-4">
+                                <div class="flex items-center space-x-6">
+                                    <button class="flex items-center space-x-2 text-gray-400 hover:text-red-400 transition-colors">
+                                        <i class="fas fa-heart"></i>
+                                        <span class="text-sm" data-bind="post.likes">89 likes</span>
+                                    </button>
+                                    <button class="flex items-center space-x-2 text-gray-400 hover:text-neon-blue transition-colors">
+                                        <i class="fas fa-comment"></i>
+                                        <span class="text-sm" data-bind="post.comments">15 comments</span>
+                                    </button>
+                                    <button class="flex items-center space-x-2 text-gray-400 hover:text-neon-purple transition-colors">
+                                        <i class="fas fa-share"></i>
+                                        <span class="text-sm">Share</span>
+                                    </button>
+                                </div>
+                                <button class="text-neon-cyan hover:text-neon-blue transition-colors">
+                                    <i class="fas fa-sync-alt"></i>
+                                    <span class="ml-1 text-sm">Synq</span>
+                                </button>
+                            </div>
+                        </article>
+
+                        <!-- Post 3 -->
+                        <article class="glass-morphism rounded-2xl p-6">
+                            <div class="flex items-start space-x-4 mb-4">
+                                <!-- Profile picture of a woman with dark hair in professional attire -->
+                                <img src="https://pixabay.com/get/g2f4026f9c8882d88113f8b86f3eb2af642ce9a5cd14e9c7692b9932b9d7092542cdd14b06ed6f2599bfd27e59b102f8cf96448bbfafb0f4a8076d8cb3bebccd8_1280.jpg" alt="Elena Rodriguez profile" class="w-12 h-12 rounded-full object-cover">
+                                <div class="flex-1">
+                                    <div class="flex items-center space-x-2">
+                                        <h3 class="font-semibold text-white" data-bind="post.user.name">Elena Rodriguez</h3>
+                                        <span class="px-2 py-1 bg-gradient-to-r from-purple-400 to-pink-400 text-xs rounded-full text-white font-medium">91% Match</span>
+                                        <span class="text-gray-400 text-sm" data-bind="post.timestamp">6h ago</span>
+                                    </div>
+                                    <div class="flex flex-wrap gap-2 mt-2">
+                                        <span class="px-2 py-1 bg-neon-purple bg-opacity-20 text-neon-purple rounded-full text-xs">#music</span>
+                                        <span class="px-2 py-1 bg-neon-blue bg-opacity-20 text-neon-blue rounded-full text-xs">#creativity</span>
+                                        <span class="px-2 py-1 bg-neon-cyan bg-opacity-20 text-neon-cyan rounded-full text-xs">#collaboration</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-4">
+                                <p class="text-gray-200 mb-4" data-bind="post.content">Just finished recording a new track with some amazing local artists! The creative energy when like-minded people come together is incredible. Music truly connects souls 🎵</p>
+                                
+                                <!-- Recording studio with musicians collaborating on music -->
+                                <img src="https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=800&h=600" alt="Musicians in recording studio" class="w-full h-64 object-cover rounded-xl">
+                            </div>
+                            
+                            <div class="flex items-center justify-between border-t border-gray-600 pt-4">
+                                <div class="flex items-center space-x-6">
+                                    <button class="flex items-center space-x-2 text-gray-400 hover:text-red-400 transition-colors">
+                                        <i class="fas fa-heart"></i>
+                                        <span class="text-sm" data-bind="post.likes">156 likes</span>
+                                    </button>
+                                    <button class="flex items-center space-x-2 text-gray-400 hover:text-neon-blue transition-colors">
+                                        <i class="fas fa-comment"></i>
+                                        <span class="text-sm" data-bind="post.comments">28 comments</span>
+                                    </button>
+                                    <button class="flex items-center space-x-2 text-gray-400 hover:text-neon-purple transition-colors">
+                                        <i class="fas fa-share"></i>
+                                        <span class="text-sm">Share</span>
+                                    </button>
+                                </div>
+                                <button class="text-neon-cyan hover:text-neon-blue transition-colors">
+                                    <i class="fas fa-sync-alt"></i>
+                                    <span class="ml-1 text-sm">Synq</span>
+                                </button>
+                            </div>
+                        </article>
+                        <!-- @END_MAP )) -->
+                        
+                    </div>
+                </div>
+                <!-- @END_COMPONENT: FeedSection -->
+
+                <!-- @COMPONENT: RightSidebar [Suggestions and activity] -->
+                <aside class="w-80 p-6 border-l border-gray-700">
+                    
+                    <!-- Synq Score Card -->
+                    <div class="glass-morphism rounded-2xl p-6 mb-6">
+                        <div class="text-center">
+                            <h3 class="text-lg font-semibold text-white mb-4">Your Synq Score</h3>
+                            <div class="relative w-32 h-32 mx-auto mb-4">
+                                <svg class="w-32 h-32 transform -rotate-90" viewBox="0 0 120 120">
+                                    <circle cx="60" cy="60" r="50" stroke="rgba(255,255,255,0.1)" stroke-width="8" fill="none"></circle>
+                                    <circle cx="60" cy="60" r="50" stroke="url(#synqGradient)" stroke-width="8" fill="none" 
+                                            stroke-dasharray="314" stroke-dashoffset="31.4" stroke-linecap="round"></circle>
+                                    <defs>
+                                        <linearGradient id="synqGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                            <stop offset="0%" style="stop-color:#7C3AED;stop-opacity:1" />
+                                            <stop offset="50%" style="stop-color:#3B82F6;stop-opacity:1" />
+                                            <stop offset="100%" style="stop-color:#00D9FF;stop-opacity:1" />
+                                        </linearGradient>
+                                    </defs>
+                                </svg>
+                                <div class="absolute inset-0 flex items-center justify-center">
+                                    <span class="text-3xl font-bold gradient-text" data-bind="currentUser.synqScore">92%</span>
+                                </div>
+                            </div>
+                            <p class="text-gray-400 text-sm">Your compatibility is increasing!</p>
+                            <button class="mt-3 text-neon-cyan hover:text-neon-blue transition-colors text-sm font-medium">View Insights →</button>
+                        </div>
+                    </div>
+
+                    <!-- Suggested Matches -->
+                    <div class="glass-morphism rounded-2xl p-6 mb-6">
+                        <h3 class="text-lg font-semibold text-white mb-4 flex items-center">
+                            <i class="fas fa-heart text-pink-400 mr-2"></i>
+                            Suggested Matches
+                        </h3>
+                        
+                        <div class="space-y-4">
+                            <!-- @MAP: suggestedMatches.map(match => ( -->
+                            <!-- Match 1 -->
+                            <div class="flex items-center space-x-3 p-3 rounded-xl hover:bg-dark-elevated transition-colors cursor-pointer">
+                                <!-- Profile picture of a woman with short blonde hair smiling -->
+                                <img src="https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=200&h=200" alt="Emma Wilson profile" class="w-12 h-12 rounded-full object-cover">
+                                <div class="flex-1 min-w-0">
+                                    <h4 class="font-medium text-white truncate" data-bind="match.name">Emma Wilson</h4>
+                                    <p class="text-xs text-gray-400" data-bind="match.commonInterests">3 shared interests</p>
+                                    <div class="flex items-center mt-1">
+                                        <div class="w-16 bg-gray-600 rounded-full h-1.5 mr-2">
+                                            <div class="bg-gradient-to-r from-green-400 to-blue-500 h-1.5 rounded-full" style="width: 94%"></div>
+                                        </div>
+                                        <span class="text-xs text-green-400 font-medium">94%</span>
+                                    </div>
+                                </div>
+                                <button class="text-neon-cyan hover:text-neon-blue transition-colors">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            </div>
+
+                            <!-- Match 2 -->
+                            <div class="flex items-center space-x-3 p-3 rounded-xl hover:bg-dark-elevated transition-colors cursor-pointer">
+                                <!-- Profile picture of a man with curly hair and a warm smile -->
+                                <img src="https://images.unsplash.com/photo-1507591064344-4c6ce005b128?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=200&h=200" alt="David Kim profile" class="w-12 h-12 rounded-full object-cover">
+                                <div class="flex-1 min-w-0">
+                                    <h4 class="font-medium text-white truncate" data-bind="match.name">David Kim</h4>
+                                    <p class="text-xs text-gray-400" data-bind="match.commonInterests">5 shared interests</p>
+                                    <div class="flex items-center mt-1">
+                                        <div class="w-16 bg-gray-600 rounded-full h-1.5 mr-2">
+                                            <div class="bg-gradient-to-r from-yellow-400 to-orange-500 h-1.5 rounded-full" style="width: 87%"></div>
+                                        </div>
+                                        <span class="text-xs text-yellow-400 font-medium">87%</span>
+                                    </div>
+                                </div>
+                                <button class="text-neon-cyan hover:text-neon-blue transition-colors">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            </div>
+
+                            <!-- Match 3 -->
+                            <div class="flex items-center space-x-3 p-3 rounded-xl hover:bg-dark-elevated transition-colors cursor-pointer">
+                                <!-- Profile picture of a woman with long dark hair and artistic style -->
+                                <img src="https://images.unsplash.com/photo-1489424731084-a5d8b219a5bb?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=200&h=200" alt="Maya Patel profile" class="w-12 h-12 rounded-full object-cover">
+                                <div class="flex-1 min-w-0">
+                                    <h4 class="font-medium text-white truncate" data-bind="match.name">Maya Patel</h4>
+                                    <p class="text-xs text-gray-400" data-bind="match.commonInterests">2 shared interests</p>
+                                    <div class="flex items-center mt-1">
+                                        <div class="w-16 bg-gray-600 rounded-full h-1.5 mr-2">
+                                            <div class="bg-gradient-to-r from-purple-400 to-pink-500 h-1.5 rounded-full" style="width: 82%"></div>
+                                        </div>
+                                        <span class="text-xs text-purple-400 font-medium">82%</span>
+                                    </div>
+                                </div>
+                                <button class="text-neon-cyan hover:text-neon-blue transition-colors">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            </div>
+                            <!-- @END_MAP )) -->
+                        </div>
+                        
+                        <button class="w-full mt-4 text-neon-cyan hover:text-neon-blue transition-colors text-sm font-medium">
+                            View All Matches →
+                        </button>
+                    </div>
+
+                    <!-- Active Communities -->
+                    <div class="glass-morphism rounded-2xl p-6 mb-6">
+                        <h3 class="text-lg font-semibold text-white mb-4 flex items-center">
+                            <i class="fas fa-users text-green-400 mr-2"></i>
+                            Your Communities
+                        </h3>
+                        
+                        <div class="space-y-3">
+                            <!-- @MAP: userCommunities.map(community => ( -->
+                            <!-- Community 1 -->
+                            <div class="flex items-center space-x-3 p-3 rounded-xl hover:bg-dark-elevated transition-colors cursor-pointer">
+                                <!-- Group of diverse people collaborating in a modern workspace -->
+                                <img src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=200&h=200" alt="Photography Enthusiasts community" class="w-10 h-10 rounded-xl object-cover">
+                                <div class="flex-1 min-w-0">
+                                    <h4 class="font-medium text-white text-sm truncate" data-bind="community.name">Photography Enthusiasts</h4>
+                                    <p class="text-xs text-gray-400" data-bind="community.memberCount">1.2k members</p>
+                                </div>
+                                <div class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                            </div>
+
+                            <!-- Community 2 -->
+                            <div class="flex items-center space-x-3 p-3 rounded-xl hover:bg-dark-elevated transition-colors cursor-pointer">
+                                <!-- People hiking together on a mountain trail -->
+                                <img src="https://images.unsplash.com/photo-1551632811-561732d1e306?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=200&h=200" alt="AI & Innovation community" class="w-10 h-10 rounded-xl object-cover">
+                                <div class="flex-1 min-w-0">
+                                    <h4 class="font-medium text-white text-sm truncate" data-bind="community.name">AI & Innovation</h4>
+                                    <p class="text-xs text-gray-400" data-bind="community.memberCount">856 members</p>
+                                </div>
+                                <div class="w-2 h-2 bg-blue-400 rounded-full animate-pulse"></div>
+                            </div>
+
+                            <!-- Community 3 -->
+                            <div class="flex items-center space-x-3 p-3 rounded-xl hover:bg-dark-elevated transition-colors cursor-pointer">
+                                <!-- Musicians jamming together in a cozy setting -->
+                                <img src="https://images.unsplash.com/photo-1511379938547-c1f69419868d?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=200&h=200" alt="Music Creators community" class="w-10 h-10 rounded-xl object-cover">
+                                <div class="flex-1 min-w-0">
+                                    <h4 class="font-medium text-white text-sm truncate" data-bind="community.name">Music Creators</h4>
+                                    <p class="text-xs text-gray-400" data-bind="community.memberCount">643 members</p>
+                                </div>
+                                <div class="w-2 h-2 bg-purple-400 rounded-full animate-pulse"></div>
+                            </div>
+                            <!-- @END_MAP )) -->
+                        </div>
+                        
+                        <button class="w-full mt-4 text-neon-cyan hover:text-neon-blue transition-colors text-sm font-medium">
+                            Discover More →
+                        </button>
+                    </div>
+
+                    <!-- AI Icebreakers -->
+                    <div class="glass-morphism rounded-2xl p-6">
+                        <h3 class="text-lg font-semibold text-white mb-4 flex items-center">
+                            <i class="fas fa-magic text-yellow-400 mr-2"></i>
+                            AI Icebreakers
+                        </h3>
+                        
+                        <div class="space-y-3">
+                            <div class="p-3 bg-gradient-to-r from-neon-purple/10 to-neon-blue/10 rounded-xl border border-neon-purple/20">
+                                <p class="text-sm text-gray-200" data-mock="true">"What's the most creative project you've worked on recently?"</p>
+                                <button class="mt-2 text-xs text-neon-cyan hover:text-neon-blue transition-colors">Use this →</button>
+                            </div>
+                            
+                            <div class="p-3 bg-gradient-to-r from-neon-blue/10 to-neon-cyan/10 rounded-xl border border-neon-blue/20">
+                                <p class="text-sm text-gray-200" data-mock="true">"If you could collaborate with anyone on your dream project, who would it be?"</p>
+                                <button class="mt-2 text-xs text-neon-cyan hover:text-neon-blue transition-colors">Use this →</button>
+                            </div>
+                        </div>
+                        
+                        <button class="w-full mt-4 text-neon-cyan hover:text-neon-blue transition-colors text-sm font-medium" data-event="click:generateNewIcebreaker">
+                            Generate New <i class="fas fa-refresh ml-1"></i>
+                        </button>
+                    </div>
+
+                </aside>
+                <!-- @END_COMPONENT: RightSidebar -->
+                
+            </div>
+        </main>
+        <!-- @END_COMPONENT: MainContent -->
+
+    </div>
+    <!-- @END_COMPONENT: AppLayout -->
+
+    <!-- @COMPONENT: MessagingModal [Real-time chat interface] -->
+    <div id="messagingModal" class="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm z-50 hidden">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="glass-morphism rounded-2xl w-full max-w-4xl h-[600px] flex">
+                
+                <!-- Chat List -->
+                <div class="w-1/3 border-r border-gray-600 p-4">
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 class="text-lg font-semibold text-white">Messages</h3>
+                        <button class="text-gray-400 hover:text-white transition-colors" onclick="closeMessaging()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <!-- @MAP: conversations.map(conversation => ( -->
+                        <div class="flex items-center space-x-3 p-3 rounded-xl hover:bg-dark-elevated transition-colors cursor-pointer">
+                            <!-- Profile picture of a woman with curly hair smiling -->
+                            <img src="https://images.unsplash.com/photo-1438761681033-6461ffad8d80?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=200&h=200" alt="Sarah Chen" class="w-12 h-12 rounded-full object-cover">
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between">
+                                    <h4 class="font-medium text-white text-sm truncate">Sarah Chen</h4>
+                                    <span class="text-xs text-gray-400">2m ago</span>
+                                </div>
+                                <p class="text-xs text-gray-400 truncate">That sunset photo is amazing! 📸</p>
+                            </div>
+                            <div class="w-2 h-2 bg-neon-cyan rounded-full"></div>
+                        </div>
+                        <!-- @END_MAP )) -->
+                    </div>
+                </div>
+                
+                <!-- Chat Window -->
+                <div class="flex-1 flex flex-col">
+                    <!-- Chat Header -->
+                    <div class="p-4 border-b border-gray-600">
+                        <div class="flex items-center space-x-3">
+                            <!-- Profile picture of a woman with curly hair smiling -->
+                            <img src="https://images.unsplash.com/photo-1438761681033-6461ffad8d80?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=200&h=200" alt="Sarah Chen" class="w-10 h-10 rounded-full object-cover">
+                            <div>
+                                <h4 class="font-medium text-white">Sarah Chen</h4>
+                                <p class="text-xs text-green-400">Online now</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Messages -->
+                    <div class="flex-1 p-4 space-y-4 overflow-y-auto">
+                        <!-- @MAP: messages.map(message => ( -->
+                        <div class="flex items-start space-x-3">
+                            <!-- Profile picture of a woman with curly hair smiling -->
+                            <img src="https://images.unsplash.com/photo-1438761681033-6461ffad8d80?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=200&h=200" alt="Sarah Chen" class="w-8 h-8 rounded-full object-cover">
+                            <div class="bg-dark-elevated rounded-2xl rounded-tl-sm p-3 max-w-xs">
+                                <p class="text-sm text-gray-200" data-bind="message.content">That sunset photo is absolutely stunning! The composition and lighting are perfect. Where was this taken?</p>
+                                <span class="text-xs text-gray-400 mt-1 block">2:34 PM</span>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-start space-x-3 justify-end">
+                            <div class="synq-gradient rounded-2xl rounded-tr-sm p-3 max-w-xs">
+                                <p class="text-sm text-white" data-bind="message.content">Thank you! It was taken during my hike in the Rocky Mountains. The light was incredible that evening!</p>
+                                <span class="text-xs text-gray-200 mt-1 block">2:35 PM</span>
+                            </div>
+                            <!-- Profile picture of a young professional with a friendly smile -->
+                            <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=200&h=200" alt="Alex Rivera" class="w-8 h-8 rounded-full object-cover">
+                        </div>
+                        <!-- @END_MAP )) -->
+                    </div>
+                    
+                    <!-- Message Input -->
+                    <div class="p-4 border-t border-gray-600">
+                        <div class="flex items-center space-x-3">
+                            <input type="text" placeholder="Type a message..." class="flex-1 bg-dark-elevated border border-gray-600 rounded-xl px-4 py-2 text-gray-200 placeholder-gray-400 focus:border-neon-blue focus:ring-1 focus:ring-neon-blue transition-colors" data-implementation="Should implement real-time messaging with Socket.io">
+                            <button class="synq-gradient w-10 h-10 rounded-xl flex items-center justify-center text-white hover:shadow-lg transition-all duration-200">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: MessagingModal -->
+
+    <script>
+        // TODO: Implement business logic, API calls, and state management
+        
+        (function() {
+            // Navigation handling
+            function initNavigation() {
+                const navItems = document.querySelectorAll('.nav-item');
+                
+                navItems.forEach(item => {
+                    item.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        
+                        // Remove active class from all items
+                        navItems.forEach(nav => nav.classList.remove('active', 'bg-gradient-to-r', 'from-neon-purple', 'to-neon-blue', 'text-white'));
+                        navItems.forEach(nav => nav.classList.add('text-gray-300'));
+                        
+                        // Add active class to clicked item
+                        this.classList.remove('text-gray-300');
+                        this.classList.add('active', 'bg-gradient-to-r', 'from-neon-purple', 'to-neon-blue', 'text-white');
+                    });
+                });
+            }
+
+            // Modal functions
+            window.openMessaging = function() {
+                document.getElementById('messagingModal').classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+            };
+
+            window.closeMessaging = function() {
+                document.getElementById('messagingModal').classList.add('hidden');
+                document.body.style.overflow = 'auto';
+            };
+
+            // Post interactions
+            function initPostInteractions() {
+                document.addEventListener('click', function(e) {
+                    if (e.target.closest('[data-event*="handleLike"]')) {
+                        e.preventDefault();
+                        const button = e.target.closest('button');
+                        const icon = button.querySelector('i');
+                        
+                        if (icon.classList.contains('fas')) {
+                            icon.classList.remove('fas');
+                            icon.classList.add('far');
+                            button.classList.remove('text-red-400');
+                            button.classList.add('text-gray-400');
+                        } else {
+                            icon.classList.remove('far');
+                            icon.classList.add('fas');
+                            button.classList.remove('text-gray-400');
+                            button.classList.add('text-red-400');
+                        }
+                    }
+                    
+                    if (e.target.closest('[data-event*="handleComment"]')) {
+                        e.preventDefault();
+                        // TODO: Implement comment functionality
+                        console.log('Comment functionality to be implemented');
+                    }
+                });
+            }
+
+            // Initialize everything when DOM is ready
+            document.addEventListener('DOMContentLoaded', function() {
+                initNavigation();
+                initPostInteractions();
+                
+                // Add click handler for messages nav item
+                document.querySelector('.nav-item:nth-child(3)').addEventListener('click', function(e) {
+                    e.preventDefault();
+                    openMessaging();
+                });
+            });
+
+            // Responsive handling
+            function handleResize() {
+                // TODO: Implement responsive behavior for mobile devices
+            }
+
+            window.addEventListener('resize', handleResize);
+        })();
+    </script>
+</body>
+</html>
