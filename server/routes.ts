@@ -65,16 +65,9 @@ export function registerRoutes(app: Express): Server {
 
     try {
       const { id } = req.params;
-      const isLiked = await storage.isPostLiked(id, req.user!.id);
-      
-      if (isLiked) {
-        await storage.unlikePost(id, req.user!.id);
-      } else {
-        await storage.likePost(id, req.user!.id);
-      }
-      
-      const post = await storage.getPost(id);
-      res.json({ liked: !isLiked, likes: post?.likes || 0 });
+      const result = await storage.togglePostLike(id, req.user!.id);
+      if (!result) return res.status(404).json({ message: "Post not found" });
+      res.json(result);
     } catch (error) {
       res.status(500).json({ message: "Failed to toggle like" });
     }
@@ -110,6 +103,7 @@ export function registerRoutes(app: Express): Server {
         userId: req.user!.id
       });
       
+      if (!(await storage.getPost(id))) return res.status(404).json({ message: "Post not found" });
       const comment = await storage.createComment(validatedData);
       const user = await storage.getUser(comment.userId);
       
@@ -185,6 +179,7 @@ export function registerRoutes(app: Express): Server {
         senderId: req.user!.id
       });
       
+      if (!(await storage.getUser(validatedData.receiverId))) return res.status(404).json({ message: "Recipient not found" });
       const message = await storage.createMessage(validatedData);
       res.status(201).json(message);
     } catch (error) {
@@ -211,6 +206,7 @@ export function registerRoutes(app: Express): Server {
         receiverId: userId
       });
       
+      if (!(await storage.getUser(validatedData.receiverId))) return res.status(404).json({ message: "Recipient not found" });
       const newMessage = await storage.createMessage(validatedData);
       res.status(201).json(newMessage);
     } catch (error) {
@@ -248,7 +244,9 @@ export function registerRoutes(app: Express): Server {
 
     try {
       const { id } = req.params;
-      await storage.joinCommunity(req.user!.id, id);
+      if (!(await storage.joinCommunity(req.user!.id, id))) {
+        return res.status(404).json({ message: "Community not found" });
+      }
       res.json({ message: "Successfully joined community" });
     } catch (error) {
       res.status(500).json({ message: "Failed to join community" });

@@ -1,177 +1,63 @@
+# Synq — Find your people, not your audience
 
-# 🌌 Synq - AI-Powered Social Media Platform
+An AI-assisted social network for discovering people through shared interests, posts, communities, and conversation assistance.
 
-**Your Vibe. Your Tribe. Truly Connected.**
+## Stack
 
-Synq is not just another social network; it's a revolution in how we connect. Leveraging cutting-edge AI, Synq transcends superficial likes and follower counts, diving deep into your interests, personality, and behavior. Our mission? To match you with friends and communities who don't just see you, but *truly understand* you. Discover a world of meaningful connections where your tribe awaits.
+React, TypeScript, Vite, Express, Passport, PostgreSQL, Drizzle ORM and Google Gemini. The Node server serves both the client and API.
 
----
+## Local development
 
-## 🚀 Features That Define Connection
+Use Node.js 22, npm and PostgreSQL 16 (or another supported PostgreSQL version with gen_random_uuid).
 
-### Core Platform: The Heart of Synq
-Experience a social network built for genuine connection.
-
-*   **AI Compatibility Matching**: Our advanced algorithms meticulously analyze your music tastes, video preferences, post interactions, and online behavior to pinpoint your perfect matches.
-*   **Synq Score**: Get a unique percentage score that visually represents your alignment with others, making it easy to see who you truly resonate with.
-*   **Micro-Communities**: Dive into exclusive, highly compatible groups. These aren't just interest groups; they're havens where shared values and deep understanding flourish.
-*   **Dynamic Matching**: As you grow and evolve, so do your connections. Our friend suggestions adapt in real-time to your changing tastes and interests, ensuring evergreen compatibility.
-*   **AI Icebreakers**: Say goodbye to awkward intros. Our smart conversation starters are designed to spark natural, engaging discussions, helping you connect effortlessly.
-
-### Synq Harmony - Your Relationship AI: Nurturing Every Bond
-Beyond matching, Synq helps you build and sustain stronger relationships. 
-*   **Conflict Detection**: Our AI intelligently identifies potential relationship issues before they escalate, offering proactive insights.
-*   **Relationship Guidance**: Receive personalized, actionable advice tailored to strengthen your connections and deepen understanding.
-*   **Communication Support**: Enhance your interactions with AI-powered suggestions that foster clearer, more empathetic conversations.
-*   **Emotional Intelligence**: Gain valuable insights into your own and others' emotional landscapes, promoting greater empathy and genuine connection.
-
----
-
-## 🎨 Design Philosophy: Futuristic Elegance
-Synq's interface is a journey into the future, blending sophistication with intuitive usability.
-*   **Dark Mode & Neon Glow**: Immerse yourself in a sleek dark mode interface, brought to life with captivating neon blue/purple gradients that guide your eye.
-*   **Fluid Interactions**: Enjoy smooth animations and responsive hover effects that make every interaction feel seamless and delightful.
-*   **Soft & Modern Aesthetic**: Rounded edges and subtle glow effects create a friendly yet high-tech ambiance.
-*   **Clean Minimalism**: A pristine, uncluttered design ensures focus on what truly matters: your connections.
-
----
-
-## 🛠️ Technology Stack: Engineered for Excellence
-Built on a robust and modern foundation, Synq delivers a lightning-fast and highly scalable experience.
-*   **Frontend**: React 18 with TypeScript for powerful, type-safe development.
-*   **Build Tool**: Vite for incredibly fast development and optimized builds.
-*   **Styling**: Tailwind CSS with a custom design system for unparalleled styling flexibility and consistency.
-*   **UI Components**: Radix UI primitives integrated with shadcn/ui for accessible, high-quality, and customizable UI components.
-*   **Icons**: Lucide React for a beautiful and extensive icon set.
-*   **Animations**: Native CSS animations enhanced by Tailwind for smooth, performant visual effects.
-
----
-
-## 📦 Installation: Get Started in Minutes!
-
-Ready to dive into Synq? Follow these simple steps to set up your local development environment.
-
-1.  **Clone the repository:**
-    ```bash
-    git clone <repository-url>
-    cd synq
-    ```
-
-2.  **Install dependencies:**
-    ```bash
-    npm install
-    ```
-
-3.  **Start the development server:**
-    ```bash
-    npm run dev
-    ```
-
-4.  **Open in your browser:**
-    Navigate to `http://localhost:8080` to see Synq in action!
-
----
-
-## 🏗️ Project Structure: Organized for Clarity
-
-Our well-defined project structure makes navigation and contributions straightforward.
-
-```
-src/
-├── components/          # Reusable React components
-│   ├── ui/             # Core UI components (shadcn/ui based)
-│   ├── Hero.tsx        # Captivating landing page hero section
-│   ├── HowItWorks.tsx  # Step-by-step process explanation
-│   ├── Features.tsx    # Detailed feature showcase
-│   ├── WhySynq.tsx     # Highlighting platform differentiation
-│   ├── CallToAction.tsx # Engaging user action prompts
-│   └── Footer.tsx      # Consistent site footer
-├── pages/              # Application page components
-│   ├── Index.tsx       # The main landing page
-│   └── NotFound.tsx    # Custom 404 error page
-├── assets/             # Static assets (images, fonts, etc.)
-├── hooks/              # Custom React hooks for shared logic
-├── lib/                # Utility functions and helpers
-├── index.css           # Global styles and design tokens
-└── main.tsx           # Application entry point
+```bash
+git clone https://github.com/adamfutur/synq.git
+cd synq
+npm ci
+docker compose up -d --wait
+export DATABASE_URL=postgresql://synq:local-dev-only@localhost:5432/synq
+export SESSION_SECRET="$(openssl rand -hex 32)"
+# Optional: export GEMINI_API_KEY=...
+npm run db:migrate
+npm run dev
 ```
 
----
+Open http://localhost:5000. The Docker password is for loopback-only development, never production. Environment variables are read from the process; .env.example is a reference, not automatically loaded by npm scripts.
 
-## 🎯 Key Sections: A Guided Tour
+The database starts empty: register real accounts. For a disposable demo with sample profiles, run `SYNQ_STORAGE=memory npm run dev` instead. The demo loses data on restart, is forbidden in production, and its seed profiles are not login accounts.
 
-Explore the core areas that make up the Synq experience.
+## Database and migrations
 
-*   **Hero**: The impactful first impression, featuring our core value proposition: "Your Vibe. Your Tribe. Truly Connected."
-*   **How It Works**: A clear, 3-step explanation of our AI-powered matching process (AI analyzes → Matches → Synq Harmony support).
-*   **Features**: A comprehensive breakdown of Synq's innovative AI capabilities and unique offerings.
-*   **Why Synq**: Discover what sets us apart from traditional social media, emphasizing meaningful connections over superficiality.
-*   **Call to Action**: Empower users to join our beta program and gain early access to the future of social networking.
+- PostgreSQL is required unless explicitly running the memory demo. App startup checks that the database tables and session table exist.
+- Apply versioned SQL using `npm run db:migrate`. Applied migration checksums are recorded and concurrent migration runs are serialized. Never edit a previously applied migration.
+- The initial migration is for an **empty database**. If you previously used drizzle-kit push or have an existing schema, back up and reconcile it separately; do not run the baseline blindly.
+- Existing in-memory data is not automatically copied to PostgreSQL. If an existing server is still running and holds real data, export it before stopping it.
+- Update both shared/schema.ts and add a new numbered SQL migration for subsequent changes.
+- Likes, comments and membership counters are updated transactionally. Duplicate user accounts, likes, directed matches and memberships are constrained at the database level. Production sessions live in PostgreSQL.
+- The starter database is empty; create communities using a future admin/seed workflow, or use the explicit memory demo to explore the UI.
 
----
+## Testing
 
-## 🚀 Deployment: Go Live with Ease
+```bash
+npm test
+npm run check
+npm run build
+```
 
-Deploying Synq is a breeze, compatible with any static hosting service.
+The PostgreSQL integration test is skipped without TEST_DATABASE_URL. Point it only at a separate disposable database: it applies migrations and creates test records. GitHub Actions provisions a temporary PostgreSQL service for the integration suite.
 
-1.  **Build the project:**
-    ```bash
-    npm run build
-    ```
-2.  **Deploy:**
-    Upload the generated `dist` folder to your preferred hosting provider.
-3.  **Popular Options:**
-    We recommend Vercel, Netlify, or GitHub Pages for seamless deployment.
+## Production
 
----
+Build with `npm ci && npm run build`. Export DATABASE_URL, SESSION_SECRET, and optionally GEMINI_API_KEY; apply migrations in a release step and start with `npm start`. Serve through HTTPS and configure TRUST_PROXY=1 only when using one trusted reverse proxy. Keep SESSION_SECRET stable between restarts and use a managed database with backups. Static-only hosting is not sufficient.
 
-## 🎨 Design System: Cohesive and Powerful
+## Project structure
 
-Our meticulously crafted design system ensures a consistent, beautiful, and accessible user experience across the entire platform.
+- client/src — React pages, UI components, hooks
+- server — API routes, authentication, AI services and storage implementations
+- shared/schema.ts — shared database and validation schemas
+- migrations — versioned PostgreSQL SQL
+- .github/workflows — automated checks
 
-*   **Semantic Color Tokens**: Utilizing HSL format for flexible and vibrant color schemes.
-*   **Custom Gradients & Glows**: Unique visual effects that enhance the futuristic aesthetic.
-*   **Responsive Typography**: A scalable type system optimized for readability on all device sizes.
-*   **Consistent Spacing & Layout**: Harmonious visual balance and easy-to-read content.
-*   **Dark Mode Optimized**: Every component is designed to shine in our elegant dark mode.
+## Remaining work
 
----
-
-## 📱 Responsive Design: Connect Anywhere, Anytime
-
-Synq is built with a mobile-first approach, ensuring a flawless experience on any device.
-*   **Mobile Devices**: Perfectly optimized for screens 320px and up.
-*   **Tablets**: Enhanced layouts for screens 768px and up.
-*   **Desktop**: Full-featured experience on screens 1024px and up.
-*   **Large Screens**: Expansive and immersive layouts for 1440px and beyond.
-
----
-
-## 🤝 Contributing: Join Our Journey!
-
-We welcome contributions from the community to help us build the future of social media.
-
-1.  **Fork the repository**
-2.  **Create your feature branch:**
-    ```bash
-    git checkout -b feature/amazing-feature
-    ```
-3.  **Commit your changes:**
-    ```bash
-    git commit -m 'Add amazing feature'
-    ```
-4.  **Push to the branch:**
-    ```bash
-    git push origin feature/amazing-feature
-    ```
-5.  **Open a Pull Request**: Let's review your awesome work!
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
-
-Built with ❤️ for meaningful connections.
+AI request limits and shortlist ranking, pagination, privacy and safety controls, reporting/blocking, connection lifecycle, database operational monitoring, and broader UI/integration testing. Interest compatibility is an overlap score, not a validated prediction of relationship outcomes.

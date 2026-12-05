@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, boolean, json } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, boolean, json, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -24,22 +24,22 @@ export const posts = pgTable("posts", {
   likes: integer("likes").default(0),
   comments: integer("comments").default(0),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [index("posts_created_idx").on(t.createdAt), index("posts_user_idx").on(t.userId, t.createdAt)]);
 
 export const likes = pgTable("likes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id),
-  postId: varchar("post_id").notNull().references(() => posts.id),
+  postId: varchar("post_id").notNull().references(() => posts.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [uniqueIndex("likes_user_post_uq").on(t.userId, t.postId), index("likes_post_idx").on(t.postId)]);
 
 export const comments = pgTable("comments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id),
-  postId: varchar("post_id").notNull().references(() => posts.id),
+  postId: varchar("post_id").notNull().references(() => posts.id, { onDelete: "cascade" }),
   content: text("content").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [index("comments_post_idx").on(t.postId, t.createdAt)]);
 
 export const messages = pgTable("messages", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -48,7 +48,7 @@ export const messages = pgTable("messages", {
   content: text("content").notNull(),
   read: boolean("read").default(false),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [index("messages_sender_idx").on(t.senderId, t.receiverId, t.createdAt), index("messages_receiver_idx").on(t.receiverId, t.senderId, t.createdAt)]);
 
 export const matches = pgTable("matches", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -57,7 +57,7 @@ export const matches = pgTable("matches", {
   compatibility: integer("compatibility").notNull(),
   status: text("status").default("pending"), // pending, accepted, rejected
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [uniqueIndex("matches_pair_uq").on(t.userId, t.matchedUserId), index("matches_recipient_idx").on(t.matchedUserId)]);
 
 export const communities = pgTable("communities", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -74,7 +74,7 @@ export const communityMembers = pgTable("community_members", {
   userId: varchar("user_id").notNull().references(() => users.id),
   communityId: varchar("community_id").notNull().references(() => communities.id),
   joinedAt: timestamp("joined_at").defaultNow(),
-});
+}, (t) => [uniqueIndex("community_members_pair_uq").on(t.userId, t.communityId), index("community_members_community_idx").on(t.communityId)]);
 
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({

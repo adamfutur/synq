@@ -1,5 +1,6 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
+import { initializeStorage } from "./storage";
 import { setupVite, serveStatic, log } from "./vite";
 
 const app = express();
@@ -20,6 +21,7 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  await initializeStorage();
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
@@ -51,4 +53,7 @@ app.use((req, res, next) => {
   }, () => {
     log(`serving on port ${port}`);
   });
-})();
+})().catch(() => {
+  console.error("Synq startup failed. Verify SESSION_SECRET, DATABASE_URL and run npm run db:migrate.");
+  process.exit(1);
+});

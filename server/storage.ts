@@ -13,6 +13,8 @@ import {
 import { randomUUID } from "crypto";
 import session from "express-session";
 import createMemoryStore from "memorystore";
+import { PostgresStorage } from "./postgres-storage";
+import { compatibilityScore } from "./compatibility";
 
 const MemoryStore = createMemoryStore(session);
 
@@ -34,6 +36,7 @@ export interface IStorage {
   likePost(postId: string, userId: string): Promise<boolean>;
   unlikePost(postId: string, userId: string): Promise<boolean>;
   isPostLiked(postId: string, userId: string): Promise<boolean>;
+  togglePostLike(postId: string, userId: string): Promise<{ liked: boolean; likes: number } | undefined>;
   
   // Comment methods
   createComment(comment: InsertComment): Promise<Comment>;
@@ -73,6 +76,8 @@ export class MemStorage implements IStorage {
   
   sessionStore: session.Store;
 
+  readonly ready: Promise<void>;
+
   constructor() {
     this.users = new Map();
     this.posts = new Map();
@@ -88,7 +93,7 @@ export class MemStorage implements IStorage {
     });
     
     // Initialize with seed data
-    this.initializeSeedData();
+    this.ready = this.initializeSeedData();
   }
 
   private async initializeSeedData() {
@@ -365,6 +370,9 @@ export class MemStorage implements IStorage {
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
+    if (Array.from(this.users.values()).some(u => u.username === insertUser.username || u.email === insertUser.email)) {
+      throw Object.assign(new Error("Duplicate user"), { code: "23505" });
+    }
     const id = randomUUID();
     const user: User = { 
       ...insertUser, 
@@ -373,7 +381,7 @@ export class MemStorage implements IStorage {
       avatar: insertUser.avatar || null,
       interests: Array.isArray(insertUser.interests) ? insertUser.interests : null,
       createdAt: new Date(),
-      synqScore: Math.floor(Math.random() * 40) + 60 // Random score 60-100
+      synqScore: 0
     };
     this.users.set(id, user);
     return user;
@@ -423,16 +431,21 @@ export class MemStorage implements IStorage {
   }
 
   async deletePost(id: string): Promise<boolean> {
-    return this.posts.delete(id);
+    if (!this.posts.delete(id)) return false;
+    for (const [key, like] of this.likes) if (like.postId === id) this.likes.delete(key);
+    for (const [key, comment] of this.comments) if (comment.postId === id) this.comments.delete(key);
+    return true;
   }
 
   async likePost(postId: string, userId: string): Promise<boolean> {
+    if (!this.posts.has(postId) || !this.users.has(userId) ||
+      Array.from(this.likes.values()).some(l => l.postId === postId && l.userId === userId)) return false;
     const likeId = randomUUID();
     this.likes.set(likeId, { userId, postId });
     
     const post = this.posts.get(postId);
     if (post) {
-      post.likes++;
+      post.likes = (post.likes ?? 0) + 1;
       this.posts.set(postId, post);
     }
     return true;
@@ -445,8 +458,8 @@ export class MemStorage implements IStorage {
     if (likeToRemove) {
       this.likes.delete(likeToRemove[0]);
       const post = this.posts.get(postId);
-      if (post && post.likes > 0) {
-        post.likes--;
+      if (post && (post.likes ?? 0) > 0) {
+        post.likes = (post.likes ?? 0) - 1;
         this.posts.set(postId, post);
       }
       return true;
@@ -459,7 +472,22 @@ export class MemStorage implements IStorage {
       .some(like => like.userId === userId && like.postId === postId);
   }
 
+  async togglePostLike(postId: string, userId: string) {
+    const post = this.posts.get(postId);
+    if (!post || !this.users.has(userId)) return undefined;
+    const existing = Array.from(this.likes.entries()).find(([, like]) => like.userId === userId && like.postId === postId);
+    if (existing) {
+      this.likes.delete(existing[0]);
+      post.likes = Math.max(0, (post.likes ?? 0) - 1);
+    } else {
+      this.likes.set(randomUUID(), { userId, postId });
+      post.likes = (post.likes ?? 0) + 1;
+    }
+    return { liked: !existing, likes: post.likes };
+  }
+
   async createComment(insertComment: InsertComment): Promise<Comment> {
+    if (!this.posts.has(insertComment.postId) || !this.users.has(insertComment.userId)) throw new Error("Unknown post or user");
     const id = randomUUID();
     const comment: Comment = { 
       ...insertComment, 
@@ -470,7 +498,7 @@ export class MemStorage implements IStorage {
     
     const post = this.posts.get(insertComment.postId);
     if (post) {
-      post.comments++;
+      post.comments = (post.comments ?? 0) + 1;
       this.posts.set(insertComment.postId, post);
     }
     
@@ -484,6 +512,7 @@ export class MemStorage implements IStorage {
   }
 
   async createMessage(insertMessage: InsertMessage): Promise<Message> {
+    if (!this.users.has(insertMessage.senderId) || !this.users.has(insertMessage.receiverId)) throw new Error("Unknown sender or recipient");
     const id = randomUUID();
     const message: Message = { 
       ...insertMessage, 
@@ -543,19 +572,7 @@ export class MemStorage implements IStorage {
   }
 
   calculateCompatibility(user1: User, user2: User): number {
-    const interests1 = user1.interests || [];
-    const interests2 = user2.interests || [];
-    
-    if (interests1.length === 0 || interests2.length === 0) return 0;
-    
-    const commonInterests = interests1.filter(interest => interests2.includes(interest));
-    const totalInterests = new Set([...interests1, ...interests2]).size;
-    
-    const baseScore = (commonInterests.length / totalInterests) * 100;
-    
-    // Add some randomness for realistic variation
-    const variation = (Math.random() - 0.5) * 20;
-    return Math.max(0, Math.min(100, Math.round(baseScore + variation)));
+    return compatibilityScore(user1, user2);
   }
 
   async getSuggestedMatches(userId: string): Promise<{ user: User; compatibility: number }[]> {
@@ -650,12 +667,14 @@ export class MemStorage implements IStorage {
   }
 
   async joinCommunity(userId: string, communityId: string): Promise<boolean> {
+    if (!this.users.has(userId) || !this.communities.has(communityId)) return false;
+    if (Array.from(this.communityMembers.values()).some(m => m.userId === userId && m.communityId === communityId)) return true;
     const membershipId = randomUUID();
     this.communityMembers.set(membershipId, { userId, communityId });
     
     const community = this.communities.get(communityId);
     if (community) {
-      community.memberCount++;
+      community.memberCount = (community.memberCount ?? 0) + 1;
       this.communities.set(communityId, community);
     }
     
@@ -663,4 +682,18 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+function selectStorage(): IStorage {
+  if (process.env.SYNQ_STORAGE === "memory") {
+    if (process.env.NODE_ENV === "production") throw new Error("In-memory storage is forbidden in production");
+    return new MemStorage();
+  }
+  if (process.env.DATABASE_URL) return new PostgresStorage(process.env.DATABASE_URL);
+  throw new Error("DATABASE_URL is required. For a disposable development demo only, set SYNQ_STORAGE=memory.");
+}
+
+export const storage = selectStorage();
+
+export async function initializeStorage() {
+  if (storage instanceof PostgresStorage) await storage.checkReady();
+  if (storage instanceof MemStorage) await storage.ready;
+}
