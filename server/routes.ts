@@ -21,6 +21,7 @@ const profileUpdateSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   bio: z.string().max(500).optional(),
   interests: z.array(z.string().trim().min(1).max(64)).max(30).optional(),
+  aiMatchingOptIn: z.boolean().optional(),
 });
 
 export function registerRoutes(app: Express): Server {
@@ -417,7 +418,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  // GET is cheap and deterministic. Only an explicit POST requests AI openers.
+  // GET uses local NLP. POST performs model-based matching for opted-in accounts only.
   app.get("/api/ai/semantic-matches", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
@@ -441,8 +442,20 @@ export function registerRoutes(app: Express): Server {
     }
     try {
       const allUsers = await storage.getAllUsers();
+      if (!req.user!.aiMatchingOptIn) return res.status(403).json({ message: "Enable AI matching first" });
       const semanticMatches = await ai.findSemanticMatches(req.user!, await allowedCandidates(req.user!.id, allUsers), true);
-      res.json({ matches: semanticMatches.map(({ user, ...match }) => ({ ...match, user: publicUser(user) })) });
+      // Recheck consent and blocks after a potentially slow provider request.
+      const current = await storage.getUser(req.user!.id);
+      if (!current?.aiMatchingOptIn) return res.status(403).json({ message: "AI matching is disabled" });
+      if (JSON.stringify(current.interests) !== JSON.stringify(req.user!.interests)) return res.status(409).json({ message: "Interests changed; refresh matching" });
+      const visible = new Set((await allowedCandidates(current.id, semanticMatches.map(m => m.user))).map(u => u.id));
+      const eligible = await Promise.all(semanticMatches.filter(m => visible.has(m.user.id)).map(async match => {
+        const latest = await storage.getUser(match.user.id);
+        if (!latest || (match.method === "embedding" && !latest.aiMatchingOptIn)) return null;
+        if (JSON.stringify(latest.interests) !== JSON.stringify(match.user.interests)) return null;
+        return { ...match, user: publicUser(latest) };
+      }));
+      res.json({ matches: eligible.filter(m => m !== null) });
     } catch {
       res.status(500).json({ message: "Failed to enhance matches" });
     }

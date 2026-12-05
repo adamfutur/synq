@@ -24,6 +24,8 @@ test("Postgres persists data and sessions, enforces uniqueness, and keeps counte
     await store.checkReady();
     const a = await store.createUser({ username: key + "-a", email: key + "-a@example.test", name: "A", password: "test-only", interests: ["music"] });
     const b = await store.createUser({ username: key + "-b", email: key + "-b@example.test", name: "B", password: "test-only", interests: ["music"] });
+    assert.equal(a.aiMatchingOptIn, false);
+    await store.updateUser(a.id, { aiMatchingOptIn: true });
     await assert.rejects(store.createUser({ username: a.username, email: key + "-duplicate@example.test", name: "Duplicate", password: "test-only" }));
     const post = await store.createPost({ userId: a.id, content: "Persistent post" });
     await Promise.all([store.likePost(post.id, b.id), store.likePost(post.id, b.id)]);
@@ -50,6 +52,7 @@ test("Postgres persists data and sessions, enforces uniqueness, and keeps counte
     await store.close();
     store = new PostgresStorage(url!);
     assert.equal((await store.getUser(a.id))?.username, a.username);
+    assert.equal((await store.getUser(a.id))?.aiMatchingOptIn, true);
     assert.equal(await store.getConnectionStatus(a.id, b.id), "accepted");
     assert.equal((await store.getConversation(a.id, b.id))[0].read, true);
     await store.changeConnection(b.id, a.id, "block");

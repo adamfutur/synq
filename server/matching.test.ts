@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { User } from "@shared/schema";
-import { compareInterests, createMatchingService, rankMatches } from "./matching";
+import { compareInterests, rankMatches } from "./matching";
+import { createSemanticMatchingService, cosineSimilarity } from "./semantic-matching";
 
 const user = (id: string, interests: string[]): User => ({
   id, username: id, name: id, email: id + "@example.test", password: "private",
-  bio: "private bio", avatar: null, interests, synqScore: 0, createdAt: new Date(),
+  bio: "private bio", avatar: null, interests, synqScore: 0, createdAt: new Date(), aiMatchingOptIn: true,
 });
 
 test("ranking is deterministic, excludes self and unrelated profiles, and caps the shortlist", () => {
@@ -24,42 +25,58 @@ test("ranking is deterministic, excludes self and unrelated profiles, and caps t
   assert.equal(rankMatches(user("empty", []), candidates).length, 0);
 });
 
-test("default ranking makes no AI calls; explicit enrichment batches and coalesces requests", async () => {
-  const a = user("a", ["coding"]), candidates = Array.from({length: 50}, (_, i) => user("b" + i, ["coding"]));
+test("local NLP handles related phrases and word forms without a model", () => {
+  const a = user("a", ["mobile app development"]);
+  const b = user("b", ["building mobile apps"]);
+  assert.ok(compareInterests(a, b).compatibility > 0);
+  assert.ok(rankMatches(a, [b]).length);
+});
+
+test("real embedding ranking can find different wording, and requires consent for both users", async () => {
+  const a = user("a", ["building mobile apps"]);
+  const b = user("b", ["software engineering"]);
+  const c = user("c", ["baking cakes"]);
+  const hidden = { ...user("hidden", ["private interest not to be sent"]), aiMatchingOptIn: false };
   let calls = 0;
-  const service = createMatchingService(async batch => {
+  const service = createSemanticMatchingService(async texts => {
     calls++;
-    assert.equal(batch.candidates.length, 10);
-    assert.deepEqual(Object.keys(batch).sort(), ["candidates", "interests"]);
-    assert.ok(batch.candidates.every(c => Object.keys(c).sort().join(",") === "candidate,interests"));
-    assert.ok(!JSON.stringify(batch).includes("private"));
-    return { entries: [{ candidate: 0, starters: ["What are you building?"] }] };
+    assert.ok(!texts.join(" ").includes("private"));
+    assert.ok(!texts.join(" ").includes("@example.test"));
+    return texts.map(text => text.includes("cake") ? [0, 1] : [1, 0]);
   });
-  const local = await service.find(a, candidates);
+  assert.equal((await service.find(a, [b, c, hidden])).length, 0);
   assert.equal(calls, 0);
-  const [first, second] = await Promise.all([service.find(a, candidates, true), service.find(a, candidates, true)]);
+  assert.equal((await service.find({ ...a, aiMatchingOptIn: false }, [b], true)).length, 0);
+  assert.equal(calls, 0);
+  const [first, second] = await Promise.all([service.find(a, [b,c,hidden], true), service.find(a, [b,c,hidden], true)]);
   assert.equal(calls, 1);
-  assert.equal(first[0].source, "ai");
-  assert.equal(first[1].source, "local");
+  assert.equal(first[0].user.id, "b");
+  assert.equal(first[0].method, "embedding");
+  assert.equal(first[0].semanticScore, 100);
   assert.deepEqual(first, second);
-  assert.deepEqual(first.map(m => m.compatibility), local.map(m => m.compatibility));
-  await service.find(a, candidates, true);
+  assert.equal((await service.find(a, [{ ...b, aiMatchingOptIn: false }], true)).length, 0);
+  await service.find(a, [b,c], true);
   assert.equal(calls, 1);
 });
 
-test("provider failure and malformed output retain local suggestions; cooldown limits retries", async () => {
+test("invalid or unavailable embeddings fall back and provider work is capped", async () => {
   let calls = 0, time = 0;
-  const service = createMatchingService(async () => {
+  const service = createSemanticMatchingService(async texts => {
     calls++;
+    assert.ok(texts.length <= 31);
     if (calls === 1) throw Error("offline");
-    return { entries: [{ candidate: 0, starters: [123] }] };
+    return texts.map(() => [0, 0]);
   }, () => time);
   const a = user("a", ["coding"]), b = user("b", ["coding"]);
-  assert.equal((await service.find(a, [b], true))[0].source, "local");
-  assert.equal((await service.find(a, [b], true))[0].source, "local");
+  const candidates = [b, ...Array.from({length: 100}, (_, i) => user("x"+i, ["interest "+i]))];
+  assert.equal((await service.find(a, candidates, true))[0].method, "local");
+  await service.find(a, candidates, true);
   assert.equal(calls, 1);
   time += 60_001;
-  assert.equal((await service.find(a, [b], true))[0].source, "local");
+  assert.equal((await service.find(a, candidates, true))[0].method, "local");
   assert.equal(calls, 2);
-  assert.equal((await createMatchingService().find(a, [b], true))[0].source, "local");
+  assert.equal(cosineSimilarity([1,0], [0,1]), 0);
+  assert.equal(cosineSimilarity([2,0], [4,0]), 1);
+  assert.equal(cosineSimilarity([1,0], [-1,0]), -1);
+  assert.equal(cosineSimilarity([0,0], [1,0]), 0);
 });

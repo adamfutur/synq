@@ -13,6 +13,7 @@ export const users = pgTable("users", {
   avatar: text("avatar").default(""),
   interests: json("interests").$type<string[]>().default([]),
   synqScore: integer("synq_score").default(0),
+  aiMatchingOptIn: boolean("ai_matching_opt_in").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -96,6 +97,7 @@ export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
   createdAt: true,
   synqScore: true,
+  aiMatchingOptIn: true,
   interests: true,
 }).extend({ interests: z.array(z.string()).nullable().optional() });
 

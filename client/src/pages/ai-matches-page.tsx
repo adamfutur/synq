@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import Sidebar from "@/components/layout/sidebar";
 import AIMatchCard from "@/components/matches/ai-match-card";
 import MatchCard from "@/components/matches/match-card";
@@ -27,10 +29,26 @@ interface SemanticMatch extends Match {
   matchReasons: string[];
   conversationStarters: string[];
   source: "local" | "ai";
+  method: "local" | "embedding";
 }
 
 export default function AIMatchesPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
+  const consent = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const response = await apiRequest("PUT", "/api/profile", { aiMatchingOptIn: enabled });
+      return response.json();
+    },
+    onSuccess: async updated => {
+      await queryClient.cancelQueries({ queryKey: ["/api/ai/semantic-matches"] });
+      queryClient.removeQueries({ queryKey: ["/api/ai/semantic-matches", "embedding"] });
+      queryClient.setQueryData(["/api/user"], updated);
+      queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai/semantic-matches"] });
+    },
+    onError: () => toast({ title: "Could not update AI preferences", variant: "destructive" }),
+  });
   const [showAIMatches, setShowAIMatches] = useState(true);
 
   const { data: suggestions, isLoading: suggestionsLoading } = useQuery<Match[]>({
@@ -48,26 +66,23 @@ export default function AIMatchesPage() {
     staleTime: 60_000,
   });
   const enhanced = useQuery<{ matches: SemanticMatch[] }>({
-    queryKey: ["/api/ai/semantic-matches", "enhanced", user?.id],
-    enabled: false,
+    queryKey: ["/api/ai/semantic-matches", "embedding", user?.id, user?.interests],
+    enabled: showAIMatches && !!user?.aiMatchingOptIn,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    retry: false,
     queryFn: async ({ signal }) => {
       const response = await fetch("/api/ai/semantic-matches", {
         method: "POST", credentials: "include", signal,
         headers: { "Content-Type": "application/json" }, body: "{}",
       });
-      if (!response.ok) throw new Error("Could not generate AI openers");
+      if (!response.ok) throw new Error("Could not generate semantic matches");
       return response.json();
     },
   });
-  // Never replace current ranking with old enhanced data; attach suggestions only to identical current interests.
-  const aiMatches = localMatches && {
-    matches: localMatches.matches.map(match => {
-      const extra = enhanced.data?.matches.find(m => m.user.id === match.user.id &&
-        m.compatibility === match.compatibility && JSON.stringify(m.user.interests) === JSON.stringify(match.user.interests) &&
-        m.source === "ai");
-      return extra ? { ...match, conversationStarters: extra.conversationStarters, source: extra.source } : match;
-    }),
-  };
+  // The embedding response is the actual ranking, including candidates with no keyword overlap.
+  const aiMatches = user?.aiMatchingOptIn && !enhanced.isError && enhanced.data ? enhanced.data : localMatches;
+  const usingEmbeddings = aiMatches?.matches.some(m => m.method === "embedding") ?? false;
 
   const getCompatibilityColor = (score: number) => {
     if (score >= 90) return "text-green-400";
@@ -83,8 +98,8 @@ export default function AIMatchesPage() {
       <main className="flex-1 ml-64 p-8">
         <div className="max-w-6xl mx-auto">
           <div className="mb-8">
-            <h1 className="text-3xl font-bold gradient-text mb-2">Interest-based Discovery</h1>
-            <p className="text-gray-400">Find people through shared interests and related topics</p>
+            <h1 className="text-3xl font-bold gradient-text mb-2">AI-powered Discovery</h1>
+            <p className="text-gray-400">Discover connections through the meaning of your interests</p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
@@ -117,7 +132,7 @@ export default function AIMatchesPage() {
                   <Button
                     onClick={() => enhanced.refetch()}
                     variant="ghost"
-                    disabled={aiMatchesLoading || enhanced.isFetching || !localMatches?.matches.length}
+                    disabled={!user?.aiMatchingOptIn || enhanced.isFetching || consent.isPending}
                     className="text-neon-cyan hover:text-neon-blue"
                     data-testid="button-refresh-ai-matches"
                   >
@@ -126,17 +141,24 @@ export default function AIMatchesPage() {
                     ) : (
                       <RefreshCw className="h-4 w-4 mr-2" />
                     )}
-                    Generate AI openers
+                    Refresh AI matches
                   </Button>
                 )}
               </div>
 
               {showAIMatches && (
-                <p className="text-xs text-gray-400 mb-4">
-                  Ranking uses listed interests and related topics. Generating AI openers sends those public interests (not names or private messages) to Gemini.
-                  {enhanced.isError && " AI request failed; local suggestions are still available."}
-                  {enhanced.isSuccess && !enhanced.data.matches.some(m => m.source === "ai") && " AI openers unavailable or rate-limited; showing local suggestions."}
-                </p>
+                <div className="glass-morphism rounded-xl p-4 mb-4 space-y-3">
+                  <div className="flex flex-wrap gap-3 items-center justify-between">
+                    <div><h2 className="text-white font-semibold">Semantic AI matching</h2>
+                      <p className="text-xs text-gray-400"> {usingEmbeddings ? "Gemini embeddings active" : "Local NLP matching"}</p></div>
+                    <Button size="sm" variant="outline" disabled={consent.isPending} onClick={() => consent.mutate(!user?.aiMatchingOptIn)}>
+                      {user?.aiMatchingOptIn ? "Disable AI matching" : "Enable AI matching"}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-gray-400">Optional: allow Google Gemini to embed your listed public interests and compare them with other opted-in profiles. No names, bios, emails or private messages are sent by this matching engine. Google’s data handling depends on the service tier. Disable anytime.</p>
+                  {enhanced.isFetching && <p className="text-xs text-neon-cyan">Analyzing interest meaning…</p>}
+                  {user?.aiMatchingOptIn && !enhanced.isFetching && !usingEmbeddings && <p className="text-xs text-gray-400">AI results unavailable, no sufficiently similar opted-in profiles, or request limited. Local NLP results remain available.</p>}
+                </div>
               )}
 
               {/* Stats Cards */}
@@ -170,7 +192,7 @@ export default function AIMatchesPage() {
                             Math.round((suggestions?.reduce((acc, match) => acc + match.compatibility, 0) ?? 0) / (suggestions?.length || 1))
                           }%
                         </p>
-                        <p className="text-gray-400 text-sm">{showAIMatches ? "Avg Topic Overlap" : "Avg Compatibility"}</p>
+                        <p className="text-gray-400 text-sm">{showAIMatches ? "Avg Similarity" : "Avg Compatibility"}</p>
                       </div>
                     </div>
                   </CardContent>
@@ -203,7 +225,7 @@ export default function AIMatchesPage() {
                         Smart Matches
                         <Badge className="ml-2 bg-neon-cyan/20 text-neon-cyan border-neon-cyan/30 text-xs">
                           <Sparkles className="h-3 w-3 mr-1" />
-                          Interest-based
+                          Semantic / NLP
                         </Badge>
                       </>
                     ) : (
@@ -234,7 +256,7 @@ export default function AIMatchesPage() {
                      ) : matchesError ? (
                       <div className="text-center py-8">
                         <p className="text-gray-400 mb-4">Unable to load matches.</p>
-                        <Button onClick={() => refetchAIMatches()}>Try again</Button>
+                        <Button onClick={() => { refetchAIMatches(); if (user?.aiMatchingOptIn) enhanced.refetch(); }}>Try again</Button>
                       </div>
                     ) : (aiMatches?.matches.length ?? 0) === 0 ? (
                       <div className="text-center py-12">
@@ -315,7 +337,7 @@ export default function AIMatchesPage() {
                     <div className="p-3 bg-gradient-to-r from-neon-cyan/10 to-neon-blue/10 rounded-xl border border-neon-cyan/20">
                       <h4 className="text-sm font-medium text-neon-cyan mb-1">Semantic Analysis</h4>
                       <p className="text-xs text-gray-300">
-                        Matching compares listed interests and curated topic groups. Scores do not predict relationship success.
+                        Gemini embeddings compare interest meaning; local NLP uses tokens and topic overlap when AI is unavailable. Scores are similarity heuristics, not predictions of relationship success.
                       </p>
                     </div>
                     
