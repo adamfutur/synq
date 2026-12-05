@@ -31,6 +31,7 @@ interface AIMatch {
   semanticScore: number;
   matchReasons: string[];
   conversationStarters: string[];
+  source?: "local" | "ai";
 }
 
 interface AIMatchCardProps {
@@ -113,13 +114,13 @@ export default function AIMatchCard({ match, showActions = false }: AIMatchCardP
                   <div className="flex items-center space-x-1">
                     <Brain className="h-3 w-3 text-neon-cyan" />
                     <span className={`text-xs font-medium ${getSemanticScoreColor(match.semanticScore)}`}>
-                      {match.semanticScore}% AI Match
+                      {match.semanticScore}% Topic overlap
                     </span>
                   </div>
                   <div className="flex items-center space-x-1 mt-1">
                     <TrendingUp className="h-3 w-3 text-neon-purple" />
                     <span className="text-xs text-gray-400">
-                      {match.compatibility}% Compatible
+                      {match.compatibility}% Interest match
                     </span>
                   </div>
                 </div>
@@ -135,7 +136,7 @@ export default function AIMatchCard({ match, showActions = false }: AIMatchCardP
             {/* Compatibility Bars */}
             <div className="space-y-2 mb-3">
               <div className="flex items-center space-x-2">
-                <span className="text-xs text-gray-400 w-16">AI Match</span>
+                <span className="text-xs text-gray-400 w-16">Topics</span>
                 <div className="flex-1 bg-gray-600 rounded-full h-2">
                   <div 
                     className={`bg-gradient-to-r from-neon-cyan to-neon-blue h-2 rounded-full transition-all duration-500`}
@@ -148,7 +149,7 @@ export default function AIMatchCard({ match, showActions = false }: AIMatchCardP
               </div>
               
               <div className="flex items-center space-x-2">
-                <span className="text-xs text-gray-400 w-16">Overall</span>
+                <span className="text-xs text-gray-400 w-16">Interests</span>
                 <div className="flex-1 bg-gray-600 rounded-full h-2">
                   <div 
                     className={`bg-gradient-to-r ${getCompatibilityColor(match.compatibility)} h-2 rounded-full transition-all duration-500`}
@@ -163,7 +164,7 @@ export default function AIMatchCard({ match, showActions = false }: AIMatchCardP
 
             {/* Interest badges */}
             <div className="flex flex-wrap gap-1 mb-3">
-              {match.user.interests.slice(0, 4).map((interest) => (
+              {(match.user.interests ?? []).slice(0, 4).map((interest) => (
                 <Badge
                   key={interest}
                   variant="outline"
@@ -172,12 +173,12 @@ export default function AIMatchCard({ match, showActions = false }: AIMatchCardP
                   #{interest}
                 </Badge>
               ))}
-              {match.user.interests.length > 4 && (
+              {(match.user.interests ?? []).length > 4 && (
                 <Badge
                   variant="outline"
                   className="border-gray-600 text-gray-400 text-xs"
                 >
-                  +{match.user.interests.length - 4}
+                  +{(match.user.interests ?? []).length - 4}
                 </Badge>
               )}
             </div>
@@ -191,7 +192,7 @@ export default function AIMatchCard({ match, showActions = false }: AIMatchCardP
               data-testid="button-toggle-match-details"
             >
               <span className="text-xs mr-1">
-                {showDetails ? "Hide" : "Show"} AI Insights
+                {showDetails ? "Hide" : "Show"} match insights
               </span>
               {showDetails ? (
                 <ChevronUp className="h-3 w-3" />
@@ -200,7 +201,7 @@ export default function AIMatchCard({ match, showActions = false }: AIMatchCardP
               )}
             </Button>
 
-            {/* AI Insights - Expandable */}
+            {/* match insights - Expandable */}
             {showDetails && (
               <div className="space-y-3 p-3 bg-dark-elevated rounded-lg border border-gray-600 mb-3">
                 {/* Match Reasons */}
@@ -223,7 +224,7 @@ export default function AIMatchCard({ match, showActions = false }: AIMatchCardP
                 <div>
                   <h5 className="text-xs font-medium text-neon-purple mb-2 flex items-center">
                     <MessageCircle className="h-3 w-3 mr-1" />
-                    AI Conversation Starters
+                    {match.source === "ai" ? "AI conversation starters" : "Conversation starters"}
                   </h5>
                   <div className="space-y-2">
                     {match.conversationStarters.map((starter, index) => (
