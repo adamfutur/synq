@@ -26,6 +26,7 @@ interface SemanticMatch extends Match {
   semanticScore: number;
   matchReasons: string[];
   conversationStarters: string[];
+  source: "local" | "ai";
 }
 
 export default function AIMatchesPage() {
@@ -41,10 +42,32 @@ export default function AIMatchesPage() {
   });
 
   // AI-powered semantic matching
-  const { data: aiMatches, isLoading: aiMatchesLoading, refetch: refetchAIMatches } = useQuery<{ matches: SemanticMatch[] }>({
+  const { data: localMatches, isLoading: aiMatchesLoading, isError: matchesError, refetch: refetchAIMatches } = useQuery<{ matches: SemanticMatch[] }>({
     queryKey: ["/api/ai/semantic-matches"],
     enabled: showAIMatches,
+    staleTime: 60_000,
   });
+  const enhanced = useQuery<{ matches: SemanticMatch[] }>({
+    queryKey: ["/api/ai/semantic-matches", "enhanced", user?.id],
+    enabled: false,
+    queryFn: async ({ signal }) => {
+      const response = await fetch("/api/ai/semantic-matches", {
+        method: "POST", credentials: "include", signal,
+        headers: { "Content-Type": "application/json" }, body: "{}",
+      });
+      if (!response.ok) throw new Error("Could not generate AI openers");
+      return response.json();
+    },
+  });
+  // Never replace current ranking with old enhanced data; attach suggestions only to identical current interests.
+  const aiMatches = localMatches && {
+    matches: localMatches.matches.map(match => {
+      const extra = enhanced.data?.matches.find(m => m.user.id === match.user.id &&
+        m.compatibility === match.compatibility && JSON.stringify(m.user.interests) === JSON.stringify(match.user.interests) &&
+        m.source === "ai");
+      return extra ? { ...match, conversationStarters: extra.conversationStarters, source: extra.source } : match;
+    }),
+  };
 
   const getCompatibilityColor = (score: number) => {
     if (score >= 90) return "text-green-400";
@@ -60,8 +83,8 @@ export default function AIMatchesPage() {
       <main className="flex-1 ml-64 p-8">
         <div className="max-w-6xl mx-auto">
           <div className="mb-8">
-            <h1 className="text-3xl font-bold gradient-text mb-2">AI-Enhanced Matching</h1>
-            <p className="text-gray-400">Discover deeper connections with advanced semantic analysis</p>
+            <h1 className="text-3xl font-bold gradient-text mb-2">Interest-based Discovery</h1>
+            <p className="text-gray-400">Find people through shared interests and related topics</p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
@@ -77,7 +100,7 @@ export default function AIMatchesPage() {
                     data-testid="button-ai-matches"
                   >
                     <Brain className="h-4 w-4 mr-2" />
-                    AI Matches
+                    Smart Matches
                   </Button>
                   <Button
                     onClick={() => setShowAIMatches(false)}
@@ -92,21 +115,29 @@ export default function AIMatchesPage() {
                 
                 {showAIMatches && (
                   <Button
-                    onClick={() => refetchAIMatches()}
+                    onClick={() => enhanced.refetch()}
                     variant="ghost"
-                    disabled={aiMatchesLoading}
+                    disabled={aiMatchesLoading || enhanced.isFetching || !localMatches?.matches.length}
                     className="text-neon-cyan hover:text-neon-blue"
                     data-testid="button-refresh-ai-matches"
                   >
-                    {aiMatchesLoading ? (
+                    {enhanced.isFetching ? (
                       <Loader2 className="h-4 w-4 animate-spin mr-2" />
                     ) : (
                       <RefreshCw className="h-4 w-4 mr-2" />
                     )}
-                    Refresh AI Analysis
+                    Generate AI openers
                   </Button>
                 )}
               </div>
+
+              {showAIMatches && (
+                <p className="text-xs text-gray-400 mb-4">
+                  Ranking uses listed interests and related topics. Generating AI openers sends those public interests (not names or private messages) to Gemini.
+                  {enhanced.isError && " AI request failed; local suggestions are still available."}
+                  {enhanced.isSuccess && !enhanced.data.matches.some(m => m.source === "ai") && " AI openers unavailable or rate-limited; showing local suggestions."}
+                </p>
+              )}
 
               {/* Stats Cards */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -120,7 +151,7 @@ export default function AIMatchesPage() {
                         <p className="text-2xl font-bold text-white">
                           {showAIMatches ? (aiMatches?.matches?.length || 0) : (suggestions?.length || 0)}
                         </p>
-                        <p className="text-gray-400 text-sm">{showAIMatches ? "AI Matches" : "New Matches"}</p>
+                        <p className="text-gray-400 text-sm">{showAIMatches ? "Smart Matches" : "New Matches"}</p>
                       </div>
                     </div>
                   </CardContent>
@@ -139,7 +170,7 @@ export default function AIMatchesPage() {
                             Math.round((suggestions?.reduce((acc, match) => acc + match.compatibility, 0) ?? 0) / (suggestions?.length || 1))
                           }%
                         </p>
-                        <p className="text-gray-400 text-sm">{showAIMatches ? "Avg AI Score" : "Avg Compatibility"}</p>
+                        <p className="text-gray-400 text-sm">{showAIMatches ? "Avg Topic Overlap" : "Avg Compatibility"}</p>
                       </div>
                     </div>
                   </CardContent>
@@ -169,10 +200,10 @@ export default function AIMatchesPage() {
                     {showAIMatches ? (
                       <>
                         <Brain className="h-5 w-5 mr-2 text-neon-cyan" />
-                        AI-Powered Matches
+                        Smart Matches
                         <Badge className="ml-2 bg-neon-cyan/20 text-neon-cyan border-neon-cyan/30 text-xs">
                           <Sparkles className="h-3 w-3 mr-1" />
-                          Enhanced by NLP
+                          Interest-based
                         </Badge>
                       </>
                     ) : (
@@ -200,14 +231,19 @@ export default function AIMatchesPage() {
                           </div>
                         ))}
                       </div>
-                    ) : aiMatches?.matches?.length === 0 ? (
+                     ) : matchesError ? (
+                      <div className="text-center py-8">
+                        <p className="text-gray-400 mb-4">Unable to load matches.</p>
+                        <Button onClick={() => refetchAIMatches()}>Try again</Button>
+                      </div>
+                    ) : (aiMatches?.matches.length ?? 0) === 0 ? (
                       <div className="text-center py-12">
                         <div className="w-16 h-16 bg-neon-cyan/20 rounded-full flex items-center justify-center mx-auto mb-4">
                           <Brain className="h-8 w-8 text-neon-cyan" />
                         </div>
-                        <h3 className="text-lg font-medium text-white mb-2">No AI matches found</h3>
+                        <h3 className="text-lg font-medium text-white mb-2">No matching interests found</h3>
                         <p className="text-gray-400 mb-4">
-                          AI is analyzing your profile for better matches. Try adding more details to your bio and interests.
+                          Add more interests to your profile to discover people with shared or related topics.
                         </p>
                         <Button
                           onClick={() => refetchAIMatches()}
@@ -215,7 +251,7 @@ export default function AIMatchesPage() {
                           data-testid="button-retry-ai-analysis"
                         >
                           <RefreshCw className="h-4 w-4 mr-2" />
-                          Retry AI Analysis
+                          Refresh matches
                         </Button>
                       </div>
                     ) : (
@@ -279,7 +315,7 @@ export default function AIMatchesPage() {
                     <div className="p-3 bg-gradient-to-r from-neon-cyan/10 to-neon-blue/10 rounded-xl border border-neon-cyan/20">
                       <h4 className="text-sm font-medium text-neon-cyan mb-1">Semantic Analysis</h4>
                       <p className="text-xs text-gray-300">
-                        AI analyzes compatibility beyond keywords, understanding context and meaning in your conversations and interests.
+                        Matching compares listed interests and curated topic groups. Scores do not predict relationship success.
                       </p>
                     </div>
                     
@@ -313,7 +349,7 @@ export default function AIMatchesPage() {
                     </div>
                     <div className="flex items-start space-x-2">
                       <span className="text-neon-blue">•</span>
-                      <p>Use AI conversation starters for better engagement rates</p>
+                      <p>Try optional AI conversation starters</p>
                     </div>
                   </div>
                 </CardContent>

@@ -389,7 +389,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  // AI-powered semantic matching
+  // GET is cheap and deterministic. Only an explicit POST requests AI openers.
   app.get("/api/ai/semantic-matches", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
@@ -401,6 +401,22 @@ export function registerRoutes(app: Express): Server {
       res.json({ matches: semanticMatches.map(({ user, ...match }) => ({ ...match, user: publicUser(user) })) });
     } catch (error) {
       res.status(500).json({ message: "Failed to find semantic matches" });
+    }
+  });
+
+  app.post("/api/ai/semantic-matches", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    if (!req.is("application/json")) {
+      return res.status(415).json({ message: "JSON required" });
+    }
+    try {
+      const allUsers = await storage.getAllUsers();
+      const semanticMatches = await ai.findSemanticMatches(req.user!, allUsers, true);
+      res.json({ matches: semanticMatches.map(({ user, ...match }) => ({ ...match, user: publicUser(user) })) });
+    } catch {
+      res.status(500).json({ message: "Failed to enhance matches" });
     }
   });
 
