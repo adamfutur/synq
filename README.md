@@ -60,4 +60,8 @@ Build with `npm ci && npm run build`. Export DATABASE_URL, SESSION_SECRET, and o
 
 ## Remaining work
 
-AI request limits and shortlist ranking, pagination, privacy and safety controls, reporting/blocking, connection lifecycle, database operational monitoring, and broader UI/integration testing. Interest compatibility is an overlap score, not a validated prediction of relationship outcomes.
+Distributed AI limits, indexed/vector candidate retrieval, pagination, privacy and safety controls, reporting/blocking, connection lifecycle, database operational monitoring, and broader UI/integration testing. Interest compatibility is an overlap score, not a validated prediction of relationship outcomes.
+
+## Matching
+
+Discovery is deterministic: 70% exact-interest Jaccard similarity and 30% curated topic overlap (exact overlap alone when either profile has no mapped topics). This is a heuristic, not embeddings or a measure of relationship success. The endpoint ranks candidates locally, returns at most ten, and uses zero model calls by default. An explicit POST requests optional Gemini conversation starters for the shortlist in a single Flash request. Only public listed interests and candidate indices are sent; model output cannot change scores or ordering. Successful results are cached for ten minutes, failures fall back to local starters, and matching AI requests are limited per account and process. A multi-replica deployment needs shared rate limiting and caching. Candidate retrieval still scans users; indexed search/embeddings are a future upgrade. Other AI endpoints require separate rate limits.
