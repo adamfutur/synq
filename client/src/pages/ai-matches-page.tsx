@@ -150,12 +150,12 @@ export default function AIMatchesPage() {
                 <div className="glass-morphism rounded-xl p-4 mb-4 space-y-3">
                   <div className="flex flex-wrap gap-3 items-center justify-between">
                     <div><h2 className="text-white font-semibold">Semantic AI matching</h2>
-                      <p className="text-xs text-gray-400"> {usingEmbeddings ? "Gemini embeddings active" : "Local NLP matching"}</p></div>
+                      <p className="text-xs text-gray-400"> {usingEmbeddings ? "Local AI embeddings active" : "Local NLP matching"}</p></div>
                     <Button size="sm" variant="outline" disabled={consent.isPending} onClick={() => consent.mutate(!user?.aiMatchingOptIn)}>
                       {user?.aiMatchingOptIn ? "Disable AI matching" : "Enable AI matching"}
                     </Button>
                   </div>
-                  <p className="text-xs text-gray-400">Optional: allow Google Gemini to embed your listed public interests and compare them with other opted-in profiles. No names, bios, emails or private messages are sent by this matching engine. Google’s data handling depends on the service tier. Disable anytime.</p>
+                  <p className="text-xs text-gray-400">Optional: allow Synq's self-hosted AI model to compare your listed interests with other opted-in profiles. Matching runs on Synq's server, without sending your interests to a cloud AI provider. No names, bios, emails or private messages are used. Disable anytime.</p>
                   {enhanced.isFetching && <p className="text-xs text-neon-cyan">Analyzing interest meaning…</p>}
                   {user?.aiMatchingOptIn && !enhanced.isFetching && !usingEmbeddings && <p className="text-xs text-gray-400">AI results unavailable, no sufficiently similar opted-in profiles, or request limited. Local NLP results remain available.</p>}
                 </div>
@@ -337,7 +337,7 @@ export default function AIMatchesPage() {
                     <div className="p-3 bg-gradient-to-r from-neon-cyan/10 to-neon-blue/10 rounded-xl border border-neon-cyan/20">
                       <h4 className="text-sm font-medium text-neon-cyan mb-1">Semantic Analysis</h4>
                       <p className="text-xs text-gray-300">
-                        Gemini embeddings compare interest meaning; local NLP uses tokens and topic overlap when AI is unavailable. Scores are similarity heuristics, not predictions of relationship success.
+                        Local pretrained embeddings compare interest meaning; local NLP uses tokens and topic overlap when AI is unavailable. Scores are similarity heuristics, not predictions of relationship success.
                       </p>
                     </div>
                     

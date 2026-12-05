@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { User } from "@shared/schema";
 import { compareInterests, rankMatches } from "./matching";
 import { createSemanticMatchingService, cosineSimilarity } from "./semantic-matching";
+import { createOllamaEmbedder } from "./ollama-embeddings";
 
 const user = (id: string, interests: string[]): User => ({
   id, username: id, name: id, email: id + "@example.test", password: "private",
@@ -79,4 +80,23 @@ test("invalid or unavailable embeddings fall back and provider work is capped", 
   assert.equal(cosineSimilarity([2,0], [4,0]), 1);
   assert.equal(cosineSimilarity([1,0], [-1,0]), -1);
   assert.equal(cosineSimilarity([0,0], [1,0]), 0);
+});
+
+test("Ollama provider uses a bounded local batch without credentials", async () => {
+  let calls = 0;
+  const mock: typeof fetch = async (input, init) => {
+    calls++;
+    assert.equal(String(input), "http://127.0.0.1:11434/api/embed");
+    assert.deepEqual(init?.headers, { "Content-Type": "application/json" });
+    assert.equal(init?.redirect, "error");
+    const body = JSON.parse(String(init?.body));
+    assert.deepEqual(body, { model: "all-minilm:22m", input: ["mobile apps", "software engineering"], truncate: true });
+    return new Response(JSON.stringify({ embeddings: Array.from({ length: 2 }, () => Array.from({ length: 384 }, (_, i) => i === 0 ? 1 : 0)) }));
+  };
+  const embed = createOllamaEmbedder("http://127.0.0.1:11434", "all-minilm:22m", mock);
+  assert.equal((await embed(["mobile apps", "software engineering"])).length, 2);
+  await assert.rejects(embed(Array.from({ length: 32 }, () => "text")));
+  assert.equal(calls, 1);
+  const broken = createOllamaEmbedder("http://127.0.0.1:11434", "all-minilm:22m", async () => new Response(JSON.stringify({ embeddings: [[1, 2]] })));
+  await assert.rejects(broken(["text"]));
 });

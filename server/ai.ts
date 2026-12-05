@@ -2,8 +2,16 @@ import { GoogleGenAI } from "@google/genai";
 import type { User, Post } from "@shared/schema";
 import { compareInterests } from "./matching";
 import { createSemanticMatchingService } from "./semantic-matching";
+import { createOllamaEmbedder } from "./ollama-embeddings";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+// Other optional generative features may still use Gemini, but the server
+// and matching must start without a key.
+let gemini: GoogleGenAI | undefined;
+function getGemini() {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("Optional Gemini feature is not configured");
+  return gemini ??= new GoogleGenAI({ apiKey: key });
+}
 
 // Generate personalized icebreaker messages based on shared interests
 export async function generateIcebreaker(user1: User, user2: User): Promise<string> {
@@ -31,7 +39,7 @@ Create a warm, engaging message that:
 
 Don't include greetings like "Hi" or "Hello" - just the main message.`;
 
-    const response = await ai.models.generateContent({
+    const response = await getGemini().models.generateContent({
       model: "gemini-2.5-flash",
       contents: prompt,
     });
@@ -62,7 +70,7 @@ Create post suggestions that:
 
 Return only the post suggestions, numbered 1-3.`;
 
-    const response = await ai.models.generateContent({
+    const response = await getGemini().models.generateContent({
       model: "gemini-2.5-flash",
       contents: prompt,
     });
@@ -122,7 +130,7 @@ Provide a JSON response with:
 
 Keep the enhanced content authentic and natural. Improve clarity and add engagement elements without changing the core message.`;
 
-    const response = await ai.models.generateContent({
+    const response = await getGemini().models.generateContent({
       model: "gemini-2.5-flash",
       config: {
         responseMimeType: "application/json",
@@ -188,7 +196,7 @@ Provide a JSON response with:
 
 Flag inappropriate content including: hate speech, harassment, explicit content, spam, or harmful misinformation.`;
 
-    const response = await ai.models.generateContent({
+    const response = await getGemini().models.generateContent({
       model: "gemini-2.5-pro",
       config: {
         responseMimeType: "application/json",
@@ -233,18 +241,8 @@ Flag inappropriate content including: hate speech, harassment, explicit content,
   }
 }
 
-// Actual AI text embeddings, not an LLM-generated compatibility percentage.
-// Keep the model fixed for consistent vector comparisons; each provider call is bounded.
-const matchingService = createSemanticMatchingService(process.env.GEMINI_API_KEY ? async texts => {
-  const response = await ai.models.embedContent({
-    model: "gemini-embedding-001",
-    contents: texts,
-    config: { taskType: "SEMANTIC_SIMILARITY", outputDimensionality: 384, httpOptions: { timeout: 12000 } },
-  });
-  const vectors = response.embeddings?.map(e => e.values ?? []) ?? [];
-  if (vectors.some(v => v.length !== 384)) throw Error("Unexpected embedding dimensions");
-  return vectors;
-} : undefined);
+// Semantic matching uses a local pretrained embedding model, not Gemini.
+const matchingService = createSemanticMatchingService(createOllamaEmbedder());
 
 export function findSemanticMatches(currentUser: User, allUsers: User[], enhance = false) {
   return matchingService.find(currentUser, allUsers, enhance);
@@ -305,7 +303,7 @@ Provide comprehensive assistance as JSON:
 
 Make messages natural, engaging, and appropriate for the relationship stage. Consider shared interests and personality compatibility.`;
 
-    const response = await ai.models.generateContent({
+    const response = await getGemini().models.generateContent({
       model: "gemini-2.5-pro",
       config: {
         responseMimeType: "application/json",
@@ -421,7 +419,7 @@ Provide comprehensive analysis as JSON:
 
 Consider conversation flow, engagement levels, shared interests, and relationship building.`;
 
-    const response = await ai.models.generateContent({
+    const response = await getGemini().models.generateContent({
       model: "gemini-2.5-pro",
       config: {
         responseMimeType: "application/json",
@@ -524,7 +522,7 @@ Suggest 5 interests that:
 
 Return only a JSON array of strings: ["interest1", "interest2", "interest3", "interest4", "interest5"]`;
 
-    const response = await ai.models.generateContent({
+    const response = await getGemini().models.generateContent({
       model: "gemini-2.5-flash",
       config: {
         responseMimeType: "application/json",
@@ -592,7 +590,7 @@ Provide optimization recommendations as JSON:
 
 Focus on authenticity, connection potential, and engagement optimization.`;
 
-    const response = await ai.models.generateContent({
+    const response = await getGemini().models.generateContent({
       model: "gemini-2.5-pro",
       config: {
         responseMimeType: "application/json",

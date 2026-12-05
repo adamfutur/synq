@@ -4,7 +4,7 @@ An AI-assisted social network for discovering people through shared interests, p
 
 ## Stack
 
-React, TypeScript, Vite, Express, Passport, PostgreSQL, Drizzle ORM and Google Gemini. The Node server serves both the client and API.
+React, TypeScript, Vite, Express, Passport, PostgreSQL, Drizzle ORM and self-hosted Ollama embeddings (optional Gemini for other writing features). The Node server serves both the client and API.
 
 ## Local development
 
@@ -17,7 +17,7 @@ npm ci
 docker compose up -d --wait
 export DATABASE_URL=postgresql://synq:local-dev-only@localhost:5432/synq
 export SESSION_SECRET="$(openssl rand -hex 32)"
-# Optional: export GEMINI_API_KEY=...
+# Optional: export GEMINI_API_KEY=... (not needed for matching)
 npm run db:migrate
 npm run dev
 ```
@@ -64,7 +64,23 @@ Distributed AI limits, indexed/vector candidate retrieval, pagination, privacy a
 
 ## Matching
 
-Apply migration 0003 before running this version. Local discovery uses normalized exact interests, Unicode word tokens, simple plural normalization and curated topic overlap; it makes no model calls. In AI Discovery, users may opt in to semantic matching (off by default). Only consenting profiles' listed interests are embedded, with no names, bios, emails or messages. The Gemini API key enables `gemini-embedding-001` with SEMANTIC_SIMILARITY and 384-dimensional vectors. Google’s data handling depends on the API tier; review privacy terms before production. Consent can be disabled at any time; subsequent requests exclude nonconsenting profiles. Cached vectors expire in 30 minutes and are held only in process memory.
+Apply migration 0003 before running this version. Local discovery uses normalized exact interests, Unicode word tokens, simple plural normalization and curated topic overlap. For real semantic AI matching, Synq uses a self-hosted Ollama model. No Gemini key, external inference API or GPU is required. Users opt in to semantic matching on AI Discovery; only consenting profiles' listed interests are embedded. No names, bios, emails or messages are passed to the model. Cached vectors expire in 30 minutes and are held only in process memory.
+
+### Start free local embeddings
+
+```bash
+docker compose --profile ai up -d --wait
+docker compose exec ollama ollama pull all-minilm:22m
+export OLLAMA_URL=http://127.0.0.1:11434
+export OLLAMA_EMBED_MODEL=all-minilm:22m
+npm run test:embeddings
+npm run db:migrate
+npm run dev
+```
+
+The default All-MiniLM model download is about 46 MB and is primarily suited to English. For multilingual French/Arabic/English discovery, pull `embeddinggemma:300m` (about 622 MB) instead and set `OLLAMA_EMBED_MODEL=embeddinggemma:300m` before starting the server. Models are downloaded once, then run locally. Long text may be truncated by the model's context window. The smoke test makes real local embedding calls; regular CI uses a mocked provider.
+
+For production deploy the Ollama service alongside the Node server, keep port 11434 private, disable cloud features (`OLLAMA_NO_CLOUD=1`) and provision sufficient CPU/RAM. Point OLLAMA_URL at that private service. A static-only or serverless host that cannot run the model will use local NLP fallback until a reachable self-hosted model is configured. Do not expose Ollama publicly. Other optional features such as AI message/post writing may still require Gemini; those are not part of matching.
 
 The AI rank uses 70% cosine similarity and 30% local interest score. It compares up to 30 newly selected candidate profiles per request, including exploration candidates with different wording; cached eligible profiles can also be considered. There is at most one embedding batch per request, up to 10 batches/minute per process, a per-account minute cooldown, and two concurrent batches. A 2,000-entry cache avoids recomputing unchanged text. Invalid/unavailable vectors fall back to local NLP. Scores and thresholds are heuristic, not validated predictions of compatibility. Candidate retrieval still scans users, and persistent vector search, model evaluation and distributed limits are follow-ups.
 

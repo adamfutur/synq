@@ -14,5 +14,20 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  ollama:
+    image: ollama/ollama:0.11.10
+    profiles: ["ai"]
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - synq_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 volumes:
   synq_data:
+  synq_models:
