@@ -106,6 +106,9 @@ export function setupAuth(app: Express) {
         res.status(201).json(sessionUser(user));
       });
     } catch (error) {
+      const code = (error as { code?: string; cause?: { code?: string } })?.code ??
+        (error as { cause?: { code?: string } })?.cause?.code;
+      if (code === "23505") return res.status(409).json({ message: "Username or email already registered" });
       next(error);
     }
   });

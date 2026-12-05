@@ -79,7 +79,7 @@ export default function CreatePost() {
   };
 
   // AI-powered post suggestions
-  const postSuggestionsQuery = useQuery({
+  const postSuggestionsQuery = useQuery<{ suggestions: string[] }>({
     queryKey: ["/api/ai/post-suggestions"],
     enabled: false, // Only fetch when requested
   });
@@ -144,19 +144,20 @@ export default function CreatePost() {
                 data-testid="textarea-post-content"
               />
               {/* AI Suggestions */}
-              {postSuggestionsQuery.data && 'suggestions' in postSuggestionsQuery.data && (
+              {postSuggestionsQuery.data && (
                 <div className="mb-4 p-4 bg-dark-elevated rounded-xl border border-gray-600">
                   <h4 className="text-sm font-medium text-white mb-3 flex items-center">
                     <Sparkles className="h-4 w-4 mr-2 text-neon-cyan" />
                     AI Suggestions
                   </h4>
                   <div className="space-y-2">
-                    {(postSuggestionsQuery.data as any).suggestions?.map((suggestion: string, index: number) => (
+                    {postSuggestionsQuery.data.suggestions?.map((suggestion, index) => (
                       <div key={index} className="flex items-center justify-between p-2 rounded-lg bg-dark-surface hover:bg-dark-hover transition-colors">
                         <p className="text-sm text-gray-300 flex-1">{suggestion}</p>
                         <Button
                           size="sm"
                           variant="ghost"
+                          type="button"
                           onClick={() => handleUseSuggestion(suggestion)}
                           className="text-neon-cyan hover:text-neon-blue ml-2"
                           data-testid={`button-use-suggestion-${index}`}

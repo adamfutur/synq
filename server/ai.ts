@@ -512,7 +512,7 @@ export async function analyzeConversationAndSuggestResponses({
   currentUser,
   otherUser
 }: {
-  conversationHistory: Array<{ content: string; senderId: string; createdAt: string }>;
+  conversationHistory: Array<{ content: string; senderId: string; createdAt: Date | null }>;
   currentUser: User;
   otherUser: User;
 }): Promise<{
@@ -527,7 +527,8 @@ export async function analyzeConversationAndSuggestResponses({
 }> {
   try {
     const formattedHistory = conversationHistory
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+      .slice()
+      .sort((a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0))
       .map(msg => `${msg.senderId === currentUser.id ? currentUser.name : otherUser.name}: ${msg.content}`)
       .join("\n");
 
