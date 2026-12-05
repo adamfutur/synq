@@ -34,6 +34,7 @@ export default function ProfilePage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [isEditing, setIsEditing] = useState(false);
+  const [customInterest, setCustomInterest] = useState("");
   const [formData, setFormData] = useState({
     name: "",
     bio: "",
@@ -53,6 +54,8 @@ export default function ProfilePage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ai/semantic-matches"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/matches/suggestions"] });
       setIsEditing(false);
       toast({
         title: "Profile updated",
@@ -73,7 +76,7 @@ export default function ProfilePage() {
       setFormData({
         name: profile.name,
         bio: profile.bio,
-        interests: profile.interests,
+        interests: profile.interests ?? [],
       });
       setIsEditing(true);
     }
@@ -93,7 +96,7 @@ export default function ProfilePage() {
       ...prev,
       interests: prev.interests.includes(interest)
         ? prev.interests.filter(i => i !== interest)
-        : [...prev.interests, interest]
+        : prev.interests.length < 30 ? [...prev.interests, interest] : prev.interests
     }));
   };
 
@@ -298,7 +301,7 @@ export default function ProfilePage() {
                     {isEditing ? (
                       <div className="space-y-3">
                         <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-3 bg-dark-elevated rounded-lg border border-gray-600">
-                          {AVAILABLE_INTERESTS.map((interest) => (
+                          {[...new Set([...AVAILABLE_INTERESTS, ...formData.interests])].map((interest) => (
                             <Badge
                               key={interest}
                               variant={formData.interests.includes(interest) ? "default" : "outline"}
@@ -314,14 +317,22 @@ export default function ProfilePage() {
                             </Badge>
                           ))}
                         </div>
+                        <div className="flex gap-2">
+                          <Input value={customInterest} maxLength={64} onChange={e => setCustomInterest(e.target.value)} placeholder="e.g. building mobile apps" className="bg-dark-elevated text-white" />
+                          <Button type="button" size="sm" disabled={!customInterest.trim() || formData.interests.length >= 30} onClick={() => {
+                            const interest = customInterest.trim();
+                            if (!formData.interests.some(i => i.toLowerCase() === interest.toLowerCase())) toggleInterest(interest);
+                            setCustomInterest("");
+                          }}>Add</Button>
+                        </div>
                         <p className="text-xs text-gray-500">
-                          Click to add or remove interests
+                          Add up to 30 interests, including your own phrases. Click an interest to remove it.
                         </p>
                       </div>
                     ) : (
                       <div className="flex flex-wrap gap-2" data-testid="display-interests">
-                        {profile.interests.length > 0 ? (
-                          profile.interests.map((interest) => (
+                        {(profile.interests ?? []).length > 0 ? (
+                          (profile.interests ?? []).map((interest) => (
                             <Badge
                               key={interest}
                               className="bg-neon-purple/20 text-neon-purple border-neon-purple/30"

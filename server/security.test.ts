@@ -32,12 +32,14 @@ test("API never exposes password hashes or other users' email addresses", async 
         username, email: `${username}@example.test`, name: username,
         password: "test-password-123", interests: ["regression-testing"],
         injected: "must not be stored",
+        aiMatchingOptIn: true,
       });
       assert.equal(response.status, 201);
       assert.equal(response.headers.get("cache-control"), "no-store");
       const user = await response.json();
       assert.equal("password" in user, false);
       assert.equal("injected" in user, false);
+      assert.equal(user.aiMatchingOptIn, false);
       const cookie = response.headers.get("set-cookie")?.split(";")[0];
       assert.ok(cookie);
       return { user, cookie };
@@ -57,7 +59,14 @@ test("API never exposes password hashes or other users' email addresses", async 
     const assertPublic = (user: Record<string, unknown>) => {
       assert.equal("password" in user, false);
       assert.equal("email" in user, false);
+      assert.equal("aiMatchingOptIn" in user, false);
     };
+    assert.equal((await request("/api/ai/semantic-matches", "POST", {}, alice.cookie)).status, 403);
+    const consent = await request("/api/profile", "PUT", { aiMatchingOptIn: true }, alice.cookie);
+    assert.equal(consent.status, 200);
+    assert.equal((await consent.json()).aiMatchingOptIn, true);
+    const revoke = await request("/api/profile", "PUT", { aiMatchingOptIn: false }, alice.cookie);
+    assert.equal((await revoke.json()).aiMatchingOptIn, false);
     const profile = await request(`/api/profile/${alice.user.id}`);
     assert.equal(profile.status, 200);
     assertPublic(await profile.json());

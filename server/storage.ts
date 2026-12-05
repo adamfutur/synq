@@ -391,7 +391,8 @@ export class MemStorage implements IStorage {
       avatar: insertUser.avatar || null,
       interests: Array.isArray(insertUser.interests) ? insertUser.interests : null,
       createdAt: new Date(),
-      synqScore: 0
+      synqScore: 0,
+      aiMatchingOptIn: false
     };
     this.users.set(id, user);
     return user;

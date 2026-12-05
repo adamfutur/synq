@@ -27,7 +27,7 @@ export class PostgresStorage implements IStorage {
   }
 
   async checkReady() {
-    await this.pool.query("SELECT id FROM users LIMIT 0");
+    await this.pool.query("SELECT id, ai_matching_opt_in FROM users LIMIT 0");
     await this.pool.query("SELECT id FROM posts LIMIT 0");
     await this.pool.query("SELECT id FROM likes LIMIT 0");
     await this.pool.query("SELECT id FROM comments LIMIT 0");

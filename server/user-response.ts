@@ -7,5 +7,5 @@ export function publicUser(user: User) {
 }
 
 export function sessionUser(user: User) {
-  return { ...publicUser(user), email: user.email };
+  return { ...publicUser(user), email: user.email, aiMatchingOptIn: user.aiMatchingOptIn };
 }

@@ -33,6 +33,7 @@ interface AIMatch {
   matchReasons: string[];
   conversationStarters: string[];
   source?: "local" | "ai";
+  method?: "local" | "embedding";
 }
 
 interface AIMatchCardProps {
@@ -108,7 +109,7 @@ export default function AIMatchCard({ match, showActions = false }: AIMatchCardP
                   <div className="flex items-center space-x-1">
                     <Brain className="h-3 w-3 text-neon-cyan" />
                     <span className={`text-xs font-medium ${getSemanticScoreColor(match.semanticScore)}`}>
-                      {match.semanticScore}% Topic overlap
+                      {match.semanticScore}% {match.method === "embedding" ? "AI similarity" : "NLP overlap"}
                     </span>
                   </div>
                   <div className="flex items-center space-x-1 mt-1">
@@ -130,7 +131,7 @@ export default function AIMatchCard({ match, showActions = false }: AIMatchCardP
             {/* Compatibility Bars */}
             <div className="space-y-2 mb-3">
               <div className="flex items-center space-x-2">
-                <span className="text-xs text-gray-400 w-16">Topics</span>
+                <span className="text-xs text-gray-400 w-16">{match.method === "embedding" ? "AI" : "NLP"}</span>
                 <div className="flex-1 bg-gray-600 rounded-full h-2">
                   <div 
                     className={`bg-gradient-to-r from-neon-cyan to-neon-blue h-2 rounded-full transition-all duration-500`}
@@ -202,7 +203,7 @@ export default function AIMatchCard({ match, showActions = false }: AIMatchCardP
                 <div>
                   <h5 className="text-xs font-medium text-neon-cyan mb-2 flex items-center">
                     <Sparkles className="h-3 w-3 mr-1" />
-                    Why You'll Connect
+                    Why this match appeared
                   </h5>
                   <ul className="space-y-1">
                     {match.matchReasons.map((reason, index) => (
