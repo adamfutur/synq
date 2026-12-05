@@ -5,7 +5,7 @@ import { once } from "node:events";
 
 test("API never exposes password hashes or other users' email addresses", async () => {
   process.env.SESSION_SECRET = "test-only-session-secret";
-  process.env.GEMINI_API_KEY = "test-only-unused-key";
+  delete process.env.GEMINI_API_KEY;
   process.env.SYNQ_STORAGE = "memory";
   process.env.NODE_ENV = "test";
   const { initializeStorage } = await import("./storage");
