@@ -420,14 +420,14 @@ export class MemStorage implements IStorage {
 
   async getAllPosts(): Promise<Post[]> {
     return Array.from(this.posts.values()).sort((a, b) => 
-      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0)
     );
   }
 
   async getPostsByUser(userId: string): Promise<Post[]> {
     return Array.from(this.posts.values())
       .filter(post => post.userId === userId)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
   }
 
   async deletePost(id: string): Promise<boolean> {
@@ -508,7 +508,7 @@ export class MemStorage implements IStorage {
   async getCommentsByPost(postId: string): Promise<Comment[]> {
     return Array.from(this.comments.values())
       .filter(comment => comment.postId === postId)
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+      .sort((a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0));
   }
 
   async createMessage(insertMessage: InsertMessage): Promise<Message> {
@@ -530,7 +530,7 @@ export class MemStorage implements IStorage {
         (message.senderId === userId1 && message.receiverId === userId2) ||
         (message.senderId === userId2 && message.receiverId === userId1)
       )
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+      .sort((a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0));
   }
 
   async getConversations(userId: string): Promise<{ user: User; lastMessage: Message }[]> {
@@ -543,7 +543,7 @@ export class MemStorage implements IStorage {
       const otherUserId = message.senderId === userId ? message.receiverId : message.senderId;
       const existing = conversations.get(otherUserId);
       
-      if (!existing || new Date(message.createdAt) > new Date(existing.createdAt)) {
+      if (!existing || (message.createdAt?.getTime() ?? 0) > (existing.createdAt?.getTime() ?? 0)) {
         conversations.set(otherUserId, message);
       }
     });
@@ -557,7 +557,7 @@ export class MemStorage implements IStorage {
     }
 
     return result.sort((a, b) => 
-      new Date(b.lastMessage.createdAt).getTime() - new Date(a.lastMessage.createdAt).getTime()
+      (b.lastMessage.createdAt?.getTime() ?? 0) - (a.lastMessage.createdAt?.getTime() ?? 0)
     );
   }
 
@@ -619,7 +619,7 @@ export class MemStorage implements IStorage {
         result.push({
           user,
           compatibility: match.compatibility,
-          status: match.status
+          status: match.status ?? "pending"
         });
       }
     }

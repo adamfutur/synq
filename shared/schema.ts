@@ -81,7 +81,8 @@ export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
   createdAt: true,
   synqScore: true,
-});
+  interests: true,
+}).extend({ interests: z.array(z.string()).nullable().optional() });
 
 export const insertPostSchema = createInsertSchema(posts).omit({
   id: true,

@@ -22,6 +22,12 @@ interface Match {
   compatibility: number;
 }
 
+interface SemanticMatch extends Match {
+  semanticScore: number;
+  matchReasons: string[];
+  conversationStarters: string[];
+}
+
 export default function AIMatchesPage() {
   const { user } = useAuth();
   const [showAIMatches, setShowAIMatches] = useState(true);
@@ -35,7 +41,7 @@ export default function AIMatchesPage() {
   });
 
   // AI-powered semantic matching
-  const { data: aiMatches, isLoading: aiMatchesLoading, refetch: refetchAIMatches } = useQuery({
+  const { data: aiMatches, isLoading: aiMatchesLoading, refetch: refetchAIMatches } = useQuery<{ matches: SemanticMatch[] }>({
     queryKey: ["/api/ai/semantic-matches"],
     enabled: showAIMatches,
   });
@@ -129,8 +135,8 @@ export default function AIMatchesPage() {
                       <div>
                         <p className="text-2xl font-bold text-white">
                           {showAIMatches ? 
-                            Math.round(aiMatches?.matches?.reduce((acc: number, match: any) => acc + match.semanticScore, 0) / (aiMatches?.matches?.length || 1) || 0) :
-                            Math.round(suggestions?.reduce((acc: number, match: Match) => acc + match.compatibility, 0) / (suggestions?.length || 1) || 0)
+                            Math.round((aiMatches?.matches.reduce((acc, match) => acc + match.semanticScore, 0) ?? 0) / (aiMatches?.matches.length || 1)) :
+                            Math.round((suggestions?.reduce((acc, match) => acc + match.compatibility, 0) ?? 0) / (suggestions?.length || 1))
                           }%
                         </p>
                         <p className="text-gray-400 text-sm">{showAIMatches ? "Avg AI Score" : "Avg Compatibility"}</p>
@@ -214,7 +220,7 @@ export default function AIMatchesPage() {
                       </div>
                     ) : (
                       <div className="space-y-6" data-testid="ai-matches-list">
-                        {aiMatches?.matches?.map((match: any) => (
+                        {aiMatches?.matches?.map((match) => (
                           <AIMatchCard key={match.user.id} match={match} showActions={true} />
                         ))}
                       </div>

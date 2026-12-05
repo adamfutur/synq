@@ -236,7 +236,7 @@ export default function MessagesPage() {
                     </div>
                   </div>
                 ) : (
-                  messages.map((message) => {
+                  (messages ?? []).map((message) => {
                     const formatTimestamp = (timestamp: string) => {
                       const date = new Date(timestamp);
                       const now = new Date();
