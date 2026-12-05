@@ -161,6 +161,13 @@ export class PostgresStorage implements IStorage {
   async getConnectionStatus(actor: string, other: string) {
     return statusFor(await this.loadPair(this.pool, emptyPair(actor, other)), actor);
   }
+  async getExcludedConnectionIds(actor: string) {
+    const result = await this.pool.query<{ id: string }>(
+      "SELECT CASE WHEN low_id=$1 THEN high_id ELSE low_id END AS id FROM connections WHERE (low_id=$1 OR high_id=$1) AND (low_blocked OR high_blocked OR state='declined')",
+      [actor]
+    );
+    return result.rows.map(row => row.id);
+  }
   async listConnections(actor: string) {
     const result = await this.pool.query<Pair>(
       'SELECT low_id AS "lowId", high_id AS "highId", requester_id AS "requesterId", state, low_blocked AS "lowBlocked", high_blocked AS "highBlocked" FROM connections WHERE low_id = $1 OR high_id = $1', [actor]

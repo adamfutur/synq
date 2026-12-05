@@ -45,6 +45,7 @@ export interface IStorage {
   getCommentsByPost(postId: string): Promise<Comment[]>;
   
   getConnectionStatus(actor: string, other: string): Promise<ConnectionStatus>;
+  getExcludedConnectionIds(actor: string): Promise<string[]>;
   listConnections(actor: string): Promise<{ user: User; status: ConnectionStatus }[]>;
   changeConnection(actor: string, other: string, action: ConnectionAction): Promise<ConnectionStatus>;
   sendConnectedMessage(message: InsertMessage): Promise<Message>;
@@ -527,6 +528,10 @@ export class MemStorage implements IStorage {
   }
   async getConnectionStatus(actor: string, other: string) {
     return statusFor(this.pair(actor, other).pair, actor);
+  }
+  async getExcludedConnectionIds(actor: string) {
+    return [...this.pairs.values()].filter(p => (p.lowId === actor || p.highId === actor) &&
+      (p.lowBlocked || p.highBlocked || p.state === "declined")).map(p => p.lowId === actor ? p.highId : p.lowId);
   }
   async listConnections(actor: string) {
     return [...this.pairs.values()].filter(p => p.lowId === actor || p.highId === actor).flatMap(p => {

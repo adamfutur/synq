@@ -13,11 +13,8 @@ import type { User } from "@shared/schema";
 const connectionActionSchema = z.object({ action: z.enum(["request","accept","decline","disconnect","block","unblock"]) });
 const messageBodySchema = z.object({ receiverId: z.string().min(1).max(128), content: z.string().trim().min(1).max(4000) });
 async function allowedCandidates(actor: string, users: User[]) {
-  const results = await Promise.all(users.filter(u => u.id !== actor).map(async user => {
-    const status = await storage.getConnectionStatus(actor, user.id);
-    return ["blocked", "unavailable", "declined"].includes(status) ? null : user;
-  }));
-  return results.filter((u): u is User => u !== null);
+  const excluded = new Set(await storage.getExcludedConnectionIds(actor));
+  return users.filter(user => user.id !== actor && !excluded.has(user.id));
 }
 
 const profileUpdateSchema = z.object({

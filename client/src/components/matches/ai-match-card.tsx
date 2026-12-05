@@ -244,30 +244,6 @@ export default function AIMatchCard({ match, showActions = false }: AIMatchCardP
             )}
 
             <ConnectionActions userId={match.user.id} />
-
-                  AI Message
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="border-gray-600 text-gray-300 hover:bg-dark-elevated"
-                  data-testid="button-view-profile"
-                >
-                  <User className="h-3 w-3" />
-                </Button>
-              </div>
-            ) : (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={handleConnect}
-                className="text-neon-cyan hover:text-neon-blue transition-colors"
-                data-testid="button-connect-ai-match"
-              >
-                <Plus className="h-4 w-4 mr-1" />
-                Connect
-              </Button>
-            )}
           </div>
         </div>
       </CardContent>

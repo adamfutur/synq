@@ -29,7 +29,7 @@ export default function ConnectionActions({ userId }: { userId: string }) {
   if (error) return <span className="text-xs text-gray-400">Connection unavailable</span>;
   if (!status) return <span className="text-xs text-gray-400">Loading connection…</span>;
   const button = (action: ConnectionAction, label: string) => (
-    <Button key={action} size="sm" variant="outline" disabled={busy} onClick={() => act(action)}>{label}</Button>
+    <Button key={action} size="sm" variant="outline" disabled={busy} onClick={() => { if (action !== "block" || window.confirm("Block this account and remove the connection?")) act(action); }}>{label}</Button>
   );
   return <div className="flex flex-wrap items-center gap-2">
     {status === "none" && button("request", "Connect")}

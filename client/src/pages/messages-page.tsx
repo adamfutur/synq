@@ -54,7 +54,7 @@ export default function MessagesPage() {
   const accepted = (connections ?? []).filter(c => c.status === "accepted");
   const threads: Conversation[] = accepted.map(c => ({
     user: c.user, lastMessage: conversations?.find(row => row.user.id === c.user.id)?.lastMessage,
-  }));
+  })).sort((a, b) => (b.lastMessage ? Date.parse(b.lastMessage.createdAt) : 0) - (a.lastMessage ? Date.parse(a.lastMessage.createdAt) : 0));
   const selectedUser = threads.find(conv => conv.user.id === selectedConversation)?.user;
 
   // Fetch messages for selected conversation
@@ -86,8 +86,8 @@ export default function MessagesPage() {
       });
       return await res.json();
     },
-    onSuccess: () => {
-      setDraft("");
+    onSuccess: (_data, variables) => {
+      if (variables.receiverId === selectedConversation) setDraft("");
       queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
       if (selectedConversation) {
         queryClient.invalidateQueries({ queryKey: ["/api/conversations", selectedConversation] });
