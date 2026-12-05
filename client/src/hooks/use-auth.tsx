@@ -19,6 +19,13 @@ type AuthContextType = {
 
 type LoginData = Pick<InsertUser, "username" | "password">;
 
+// Cancel previous-account requests before removing their cached data.
+async function switchAccount(user: SelectUser | null) {
+  await queryClient.cancelQueries();
+  queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "/api/user" });
+  queryClient.setQueryData(["/api/user"], user);
+}
+
 export const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
@@ -36,9 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await apiRequest("POST", "/api/login", credentials);
       return await res.json();
     },
-    onSuccess: (user: SelectUser) => {
-      queryClient.setQueryData(["/api/user"], user);
-    },
+    onSuccess: switchAccount,
     onError: (error: Error) => {
       toast({
         title: "Login failed",
@@ -53,9 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await apiRequest("POST", "/api/register", credentials);
       return await res.json();
     },
-    onSuccess: (user: SelectUser) => {
-      queryClient.setQueryData(["/api/user"], user);
-    },
+    onSuccess: switchAccount,
     onError: (error: Error) => {
       toast({
         title: "Registration failed",
@@ -69,9 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     mutationFn: async () => {
       await apiRequest("POST", "/api/logout");
     },
-    onSuccess: () => {
-      queryClient.setQueryData(["/api/user"], null);
-    },
+    onSuccess: () => switchAccount(null),
     onError: (error: Error) => {
       toast({
         title: "Logout failed",

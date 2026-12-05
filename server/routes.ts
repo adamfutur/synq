@@ -4,9 +4,21 @@ import { setupAuth } from "./auth";
 import { storage } from "./storage";
 import { insertPostSchema, insertMessageSchema, insertCommentSchema } from "@shared/schema";
 import * as ai from "./ai";
+import { publicUser, sessionUser } from "./user-response";
+import { z } from "zod";
+
+const profileUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  bio: z.string().max(500).optional(),
+  interests: z.array(z.string().trim().min(1).max(64)).max(30).optional(),
+});
 
 export function registerRoutes(app: Express): Server {
-  // Setup authentication routes
+  // Never let intermediaries or browser HTTP caches retain private API data.
+  app.use("/api", (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    next();
+  });
   setupAuth(app);
 
   // Posts routes
@@ -17,7 +29,7 @@ export function registerRoutes(app: Express): Server {
         posts.map(async (post) => {
           const user = await storage.getUser(post.userId);
           const isLiked = req.user ? await storage.isPostLiked(post.id, req.user.id) : false;
-          return { ...post, user, isLiked };
+          return { ...post, user: user && publicUser(user), isLiked };
         })
       );
       res.json(postsWithUsers);
@@ -40,7 +52,7 @@ export function registerRoutes(app: Express): Server {
       const post = await storage.createPost(validatedData);
       const user = await storage.getUser(post.userId);
       
-      res.status(201).json({ ...post, user, isLiked: false });
+      res.status(201).json({ ...post, user: user && publicUser(user), isLiked: false });
     } catch (error) {
       res.status(400).json({ message: "Invalid post data" });
     }
@@ -76,7 +88,7 @@ export function registerRoutes(app: Express): Server {
       const commentsWithUsers = await Promise.all(
         comments.map(async (comment) => {
           const user = await storage.getUser(comment.userId);
-          return { ...comment, user };
+          return { ...comment, user: user && publicUser(user) };
         })
       );
       res.json(commentsWithUsers);
@@ -101,7 +113,7 @@ export function registerRoutes(app: Express): Server {
       const comment = await storage.createComment(validatedData);
       const user = await storage.getUser(comment.userId);
       
-      res.status(201).json({ ...comment, user });
+      res.status(201).json({ ...comment, user: user && publicUser(user) });
     } catch (error) {
       res.status(400).json({ message: "Invalid comment data" });
     }
@@ -115,7 +127,7 @@ export function registerRoutes(app: Express): Server {
 
     try {
       const suggestions = await storage.getSuggestedMatches(req.user!.id);
-      res.json(suggestions);
+      res.json(suggestions.map(({ user, ...match }) => ({ ...match, user: publicUser(user) })));
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch match suggestions" });
     }
@@ -128,7 +140,7 @@ export function registerRoutes(app: Express): Server {
 
     try {
       const matches = await storage.getMatches(req.user!.id);
-      res.json(matches);
+      res.json(matches.map(({ user, ...match }) => ({ ...match, user: publicUser(user) })));
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch matches" });
     }
@@ -142,7 +154,7 @@ export function registerRoutes(app: Express): Server {
 
     try {
       const conversations = await storage.getConversations(req.user!.id);
-      res.json(conversations);
+      res.json(conversations.map(({ user, lastMessage }) => ({ user: publicUser(user), lastMessage })));
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch conversations" });
     }
@@ -253,9 +265,7 @@ export function registerRoutes(app: Express): Server {
         return res.status(404).json({ message: "User not found" });
       }
       
-      // Don't return password
-      const { password, ...userProfile } = user;
-      res.json(userProfile);
+      res.json(req.user?.id === user.id ? sessionUser(user) : publicUser(user));
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch profile" });
     }
@@ -267,19 +277,15 @@ export function registerRoutes(app: Express): Server {
     }
 
     try {
-      const { name, bio, interests } = req.body;
-      const updatedUser = await storage.updateUser(req.user!.id, {
-        name,
-        bio,
-        interests
-      });
+      const parsed = profileUpdateSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Invalid profile data" });
+      const updatedUser = await storage.updateUser(req.user!.id, parsed.data);
       
       if (!updatedUser) {
         return res.status(404).json({ message: "User not found" });
       }
       
-      const { password, ...userProfile } = updatedUser;
-      res.json(userProfile);
+      res.json(sessionUser(updatedUser));
     } catch (error) {
       res.status(500).json({ message: "Failed to update profile" });
     }
@@ -394,7 +400,7 @@ export function registerRoutes(app: Express): Server {
     try {
       const allUsers = await storage.getAllUsers();
       const semanticMatches = await ai.findSemanticMatches(req.user!, allUsers);
-      res.json({ matches: semanticMatches });
+      res.json({ matches: semanticMatches.map(({ user, ...match }) => ({ ...match, user: publicUser(user) })) });
     } catch (error) {
       res.status(500).json({ message: "Failed to find semantic matches" });
     }
