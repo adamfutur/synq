@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ConnectionActions, { useConnection } from "./connection-actions";
 import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ interface MatchCardProps {
 
 export default function MatchCard({ match, showActions = false }: MatchCardProps) {
   const { toast } = useToast();
+  const { status } = useConnection(match.user.id);
   const [, setLocation] = useLocation();
   const [showCompatibilityInsights, setShowCompatibilityInsights] = useState(false);
   const [compatibilityData, setCompatibilityData] = useState<any>(null);
@@ -88,7 +90,7 @@ export default function MatchCard({ match, showActions = false }: MatchCardProps
       queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
       toast({
         title: "Message sent!",
-        description: `Your message to ${match.user.name} has been delivered.`,
+        description: `Your message to ${match.user.name} has been saved.`,
       });
       setLocation("/messages");
     },
@@ -118,13 +120,6 @@ export default function MatchCard({ match, showActions = false }: MatchCardProps
     if (score >= 80) return "from-yellow-400 to-orange-400";
     if (score >= 70) return "from-purple-400 to-pink-400";
     return "from-blue-400 to-cyan-400";
-  };
-
-  const handleConnect = () => {
-    toast({
-      title: "Connection sent",
-      description: `Sent a connection request to ${match.user.name}`,
-    });
   };
 
   const handleMessage = () => {
@@ -173,7 +168,7 @@ export default function MatchCard({ match, showActions = false }: MatchCardProps
           </Button>
         </div>
         <p className="text-xs text-gray-400 mb-1" data-testid="match-shared-interests">
-          {match.user.interests.length} shared interests
+          {(match.user.interests ?? []).length} shared interests
         </p>
         <div className="flex items-center">
           <div className="w-16 bg-gray-600 rounded-full h-1.5 mr-2">
@@ -226,7 +221,7 @@ export default function MatchCard({ match, showActions = false }: MatchCardProps
         {/* Show interest badges for detailed view */}
         {showActions && (
           <div className="flex flex-wrap gap-1 mt-2">
-            {match.user.interests.slice(0, 3).map((interest) => (
+            {(match.user.interests ?? []).slice(0, 3).map((interest) => (
               <Badge
                 key={interest}
                 variant="outline"
@@ -235,19 +230,20 @@ export default function MatchCard({ match, showActions = false }: MatchCardProps
                 #{interest}
               </Badge>
             ))}
-            {match.user.interests.length > 3 && (
+            {(match.user.interests ?? []).length > 3 && (
               <Badge
                 variant="outline"
                 className="border-gray-600 text-gray-400 text-xs"
               >
-                +{match.user.interests.length - 3}
+                +{(match.user.interests ?? []).length - 3}
               </Badge>
             )}
           </div>
         )}
       </div>
       
-      {showActions ? (
+      <ConnectionActions userId={match.user.id} />
+      {showActions && status === "accepted" ? (
         <div className="space-y-3">
           <div className="flex space-x-2">
             <Button
@@ -300,17 +296,7 @@ export default function MatchCard({ match, showActions = false }: MatchCardProps
             </Button>
           </div>
         </div>
-      ) : (
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={handleConnect}
-          className="text-neon-cyan hover:text-neon-blue transition-colors"
-          data-testid="button-connect-match"
-        >
-          <Plus className="h-4 w-4" />
-        </Button>
-      )}
+      ) : null}
     </div>
   );
 }

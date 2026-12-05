@@ -23,7 +23,7 @@ interface AIMessageComposerProps {
   recipientId: string;
   recipientName: string;
   conversationHistory?: string[];
-  onSendMessage: (message: string) => void;
+  onSendMessage: (message: string) => void | Promise<void>;
   disabled?: boolean;
 }
 
@@ -49,7 +49,7 @@ export default function AIMessageComposer({
       });
       return await res.json();
     },
-    enabled: conversationHistory.length > 0,
+    enabled: false, // Private conversation analysis must be explicitly requested.
   });
 
   // AI message assistance
@@ -89,7 +89,7 @@ export default function AIMessageComposer({
       });
       return;
     }
-    messageAssistMutation.mutate();
+    if (window.confirm("Send your draft and recent conversation context to Gemini for assistance?")) messageAssistMutation.mutate();
   };
 
   const handleUseSuggestion = (suggestion: string) => {
@@ -110,7 +110,7 @@ export default function AIMessageComposer({
     }
   };
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!message.trim()) {
       toast({
         title: "Empty message",
@@ -120,7 +120,7 @@ export default function AIMessageComposer({
       return;
     }
 
-    onSendMessage(message.trim());
+    try { await onSendMessage(message.trim()); } catch { return; }
     setMessage("");
     setShowAIAssistance(false);
     setAssistanceData(null);
@@ -141,6 +141,9 @@ export default function AIMessageComposer({
   return (
     <div className="space-y-4" data-testid="ai-message-composer">
       {/* Conversation Health Indicator */}
+      {conversationHistory.length > 0 && <Button type="button" size="sm" variant="outline" disabled={conversationAnalysis.isFetching} onClick={() => {
+        if (window.confirm("Send recent private messages to Gemini for conversation analysis?")) conversationAnalysis.refetch();
+      }}>Analyze conversation with AI</Button>}
       {conversationAnalysis.data?.conversationHealth && (
         <Card className="glass-morphism border-gray-600">
           <CardContent className="p-3">

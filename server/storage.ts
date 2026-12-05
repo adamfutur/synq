@@ -15,6 +15,8 @@ import session from "express-session";
 import createMemoryStore from "memorystore";
 import { PostgresStorage } from "./postgres-storage";
 import { compatibilityScore } from "./compatibility";
+import type { ConnectionAction, ConnectionStatus } from "@shared/connections";
+import { emptyPair, statusFor, transition, requireAccepted, SocialError, type Pair } from "./connections";
 
 const MemoryStore = createMemoryStore(session);
 
@@ -42,6 +44,13 @@ export interface IStorage {
   createComment(comment: InsertComment): Promise<Comment>;
   getCommentsByPost(postId: string): Promise<Comment[]>;
   
+  getConnectionStatus(actor: string, other: string): Promise<ConnectionStatus>;
+  getExcludedConnectionIds(actor: string): Promise<string[]>;
+  listConnections(actor: string): Promise<{ user: User; status: ConnectionStatus }[]>;
+  changeConnection(actor: string, other: string, action: ConnectionAction): Promise<ConnectionStatus>;
+  sendConnectedMessage(message: InsertMessage): Promise<Message>;
+  readConnectedConversation(actor: string, other: string): Promise<number>;
+
   // Message methods
   createMessage(message: InsertMessage): Promise<Message>;
   getConversation(userId1: string, userId2: string): Promise<Message[]>;
@@ -65,6 +74,7 @@ export interface IStorage {
 }
 
 export class MemStorage implements IStorage {
+  private pairs = new Map<string, Pair>();
   private users: Map<string, User>;
   private posts: Map<string, Post>;
   private likes: Map<string, { userId: string; postId: string }>;
@@ -509,6 +519,48 @@ export class MemStorage implements IStorage {
     return Array.from(this.comments.values())
       .filter(comment => comment.postId === postId)
       .sort((a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0));
+  }
+
+  private pair(a: string, b: string) {
+    const fresh = emptyPair(a, b);
+    const key = JSON.stringify([fresh.lowId, fresh.highId]);
+    return { key, pair: this.pairs.get(key) ?? fresh };
+  }
+  async getConnectionStatus(actor: string, other: string) {
+    return statusFor(this.pair(actor, other).pair, actor);
+  }
+  async getExcludedConnectionIds(actor: string) {
+    return [...this.pairs.values()].filter(p => (p.lowId === actor || p.highId === actor) &&
+      (p.lowBlocked || p.highBlocked || p.state === "declined")).map(p => p.lowId === actor ? p.highId : p.lowId);
+  }
+  async listConnections(actor: string) {
+    return [...this.pairs.values()].filter(p => p.lowId === actor || p.highId === actor).flatMap(p => {
+      const status = statusFor(p, actor);
+      const user = this.users.get(p.lowId === actor ? p.highId : p.lowId);
+      return user && status !== "none" && status !== "unavailable" && status !== "declined" ? [{ user, status }] : [];
+    });
+  }
+  async changeConnection(actor: string, other: string, action: ConnectionAction) {
+    if (!this.users.has(other) || !this.users.has(actor)) throw new SocialError(404, "User not found");
+    const { key, pair } = this.pair(actor, other);
+    const next = transition(pair, actor, action);
+    this.pairs.set(key, next);
+    return statusFor(next, actor);
+  }
+  async sendConnectedMessage(message: InsertMessage) {
+    requireAccepted(this.pair(message.senderId, message.receiverId).pair, message.senderId);
+    return this.createMessage(message);
+  }
+  async readConnectedConversation(actor: string, other: string) {
+    requireAccepted(this.pair(actor, other).pair, actor);
+    let count = 0;
+    for (const message of this.messages.values()) {
+      if (message.receiverId === actor && message.senderId === other && !message.read) {
+        message.read = true;
+        count++;
+      }
+    }
+    return count;
   }
 
   async createMessage(insertMessage: InsertMessage): Promise<Message> {

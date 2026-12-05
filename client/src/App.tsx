@@ -14,12 +14,14 @@ import MatchesPage from "@/pages/matches-page";
 import AIMatchesPage from "@/pages/ai-matches-page";
 import CommunitiesPage from "@/pages/communities-page";
 import InsightsPage from "@/pages/insights-page";
+import ConnectionsPage from "@/pages/connections-page";
 
 function Router() {
   return (
     <Switch>
       <ProtectedRoute path="/" component={HomePage} />
       <ProtectedRoute path="/profile" component={ProfilePage} />
+      <ProtectedRoute path="/connections" component={ConnectionsPage} />
       <ProtectedRoute path="/messages" component={MessagesPage} />
       <ProtectedRoute path="/matches" component={MatchesPage} />
       <ProtectedRoute path="/ai-matches" component={AIMatchesPage} />
