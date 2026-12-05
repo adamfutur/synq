@@ -32,7 +32,13 @@ test("Postgres persists data and sessions, enforces uniqueness, and keeps counte
     assert.equal((await store.getPost(post.id))?.likes, 1);
     await store.createComment({ postId: post.id, userId: b.id, content: "Persistent comment" });
     assert.equal((await store.getPost(post.id))?.comments, 1);
-    await store.createMessage({ senderId: a.id, receiverId: b.id, content: "Persistent message" });
+    await assert.rejects(store.sendConnectedMessage({ senderId: a.id, receiverId: b.id, content: "Not allowed" }));
+    await Promise.all([store.changeConnection(a.id, b.id, "request"), store.changeConnection(a.id, b.id, "request")]);
+    assert.equal(await store.getConnectionStatus(b.id, a.id), "incoming");
+    await assert.rejects(store.changeConnection(a.id, b.id, "accept"));
+    await store.changeConnection(b.id, a.id, "accept");
+    await store.sendConnectedMessage({ senderId: a.id, receiverId: b.id, content: "Persistent message" });
+    assert.equal(await store.readConnectedConversation(b.id, a.id), 1);
     const community = await store.createCommunity(key, "music");
     await Promise.all([store.joinCommunity(a.id, community.id), store.joinCommunity(a.id, community.id)]);
     assert.equal((await store.getUserCommunities(a.id))[0].memberCount, 1);
@@ -44,6 +50,10 @@ test("Postgres persists data and sessions, enforces uniqueness, and keeps counte
     await store.close();
     store = new PostgresStorage(url!);
     assert.equal((await store.getUser(a.id))?.username, a.username);
+    assert.equal(await store.getConnectionStatus(a.id, b.id), "accepted");
+    assert.equal((await store.getConversation(a.id, b.id))[0].read, true);
+    await store.changeConnection(b.id, a.id, "block");
+    await assert.rejects(store.sendConnectedMessage({ senderId: a.id, receiverId: b.id, content: "Blocked" }));
     assert.equal((await store.getPost(post.id))?.content, "Persistent post");
     assert.equal((await store.getConversation(a.id, b.id))[0].content, "Persistent message");
     assert.equal((await store.getConversations(a.id))[0].user.id, b.id);

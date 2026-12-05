@@ -8,7 +8,7 @@
     "build": "vite build && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist",
     "start": "NODE_ENV=production node dist/index.js",
     "check": "tsc",
-    "test": "tsx --test server/security.test.ts server/postgres.test.ts server/matching.test.ts",
+    "test": "tsx --test server/security.test.ts server/postgres.test.ts server/matching.test.ts server/connections.test.ts",
     "db:migrate": "tsx server/migrate.ts"
   },
   "dependencies": {

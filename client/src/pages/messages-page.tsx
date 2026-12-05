@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import ConnectionActions from "@/components/matches/connection-actions";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import Sidebar from "@/components/layout/sidebar";
 import ChatInterface from "@/components/messaging/chat-interface";
@@ -31,7 +32,7 @@ interface Message {
 
 interface Conversation {
   user: User;
-  lastMessage: Message;
+  lastMessage?: Message;
 }
 
 export default function MessagesPage() {
@@ -39,17 +40,42 @@ export default function MessagesPage() {
   const { toast } = useToast();
   const [selectedConversation, setSelectedConversation] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [useAIAssistance, setUseAIAssistance] = useState(true);
+  const [useAIAssistance, setUseAIAssistance] = useState(false);
+  const [draft, setDraft] = useState("");
 
   const { data: conversations, isLoading } = useQuery<Conversation[]>({
     queryKey: ["/api/conversations"],
+    refetchInterval: 5000,
+    staleTime: 0,
   });
+  const { data: connections } = useQuery<{ user: User; status: string }[]>({
+    queryKey: ["/api/connections"], refetchInterval: 5000, staleTime: 0,
+  });
+  const accepted = (connections ?? []).filter(c => c.status === "accepted");
+  const threads: Conversation[] = accepted.map(c => ({
+    user: c.user, lastMessage: conversations?.find(row => row.user.id === c.user.id)?.lastMessage,
+  }));
+  const selectedUser = threads.find(conv => conv.user.id === selectedConversation)?.user;
 
   // Fetch messages for selected conversation
   const { data: messages, isLoading: messagesLoading } = useQuery<Message[]>({
     queryKey: ["/api/conversations", selectedConversation],
-    enabled: !!selectedConversation,
+    enabled: !!selectedUser,
+    refetchInterval: 5000,
+    staleTime: 0,
   });
+  const hasUnread = messages?.some(m => !m.read && m.receiverId === user?.id);
+  useEffect(() => {
+    if (!selectedUser || !hasUnread || document.visibilityState !== "visible") return;
+    const controller = new AbortController();
+    fetch("/api/conversations/" + selectedUser.id + "/read", {
+      method: "POST", credentials: "include", signal: controller.signal,
+      headers: { "Content-Type": "application/json" }, body: "{}",
+    }).then(response => {
+      if (response.ok) queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [selectedUser?.id, hasUnread, messages]);
 
   // Send message mutation
   const sendMessageMutation = useMutation({
@@ -61,13 +87,14 @@ export default function MessagesPage() {
       return await res.json();
     },
     onSuccess: () => {
+      setDraft("");
       queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
       if (selectedConversation) {
         queryClient.invalidateQueries({ queryKey: ["/api/conversations", selectedConversation] });
       }
       toast({
         title: "Message sent!",
-        description: "Your message has been delivered.",
+        description: "Your message has been saved.",
       });
     },
     onError: () => {
@@ -79,12 +106,12 @@ export default function MessagesPage() {
     },
   });
 
-  const filteredConversations = conversations?.filter(conv =>
+  const filteredConversations = threads.filter(conv =>
     conv.user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     conv.user.username.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const selectedUser = conversations?.find(conv => conv.user.id === selectedConversation)?.user;
+  useEffect(() => { setDraft(""); setUseAIAssistance(false); }, [selectedConversation]);
 
   return (
     <div className="min-h-screen flex bg-dark-bg">
@@ -155,17 +182,17 @@ export default function MessagesPage() {
                         {conversation.user.name}
                       </h4>
                       <span className="text-xs text-gray-400">
-                        {new Date(conversation.lastMessage.createdAt).toLocaleTimeString([], {
+                        {conversation.lastMessage && new Date(conversation.lastMessage.createdAt).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit'
                         })}
                       </span>
                     </div>
                     <p className="text-xs text-gray-400 truncate">
-                      {conversation.lastMessage.content}
+                      {conversation.lastMessage?.content ?? "Start chatting"}
                     </p>
                   </div>
-                  {!conversation.lastMessage.read && (
+                  {conversation.lastMessage && conversation.lastMessage.receiverId === user?.id && !conversation.lastMessage.read && (
                     <div className="w-2 h-2 bg-neon-cyan rounded-full"></div>
                   )}
                 </div>
@@ -203,10 +230,7 @@ export default function MessagesPage() {
                     <Brain className="h-4 w-4 mr-1" />
                     AI Assist
                   </Button>
-                  <Badge className="bg-neon-cyan/20 text-neon-cyan border-neon-cyan/30">
-                    <Sparkles className="h-3 w-3 mr-1" />
-                    Enhanced
-                  </Badge>
+                  <ConnectionActions userId={selectedUser.id} />
                 </div>
               </div>
 
@@ -281,14 +305,21 @@ export default function MessagesPage() {
               <div className="border-t border-gray-700 bg-dark-surface p-4">
                 {useAIAssistance ? (
                   <AIMessageComposer
+                    key={selectedConversation}
                     recipientId={selectedConversation!}
                     recipientName={selectedUser.name}
                     conversationHistory={messages?.map(msg => msg.content) || []}
-                    onSendMessage={(content) => sendMessageMutation.mutate({ content, receiverId: selectedConversation! })}
+                    onSendMessage={async (content) => { await sendMessageMutation.mutateAsync({ content, receiverId: selectedConversation! }); }}
                     disabled={sendMessageMutation.isPending}
                   />
                 ) : (
-                  <ChatInterface user={selectedUser} />
+                  <form className="flex gap-2" onSubmit={e => {
+                    e.preventDefault();
+                    if (draft.trim()) sendMessageMutation.mutate({ content: draft, receiverId: selectedUser.id });
+                  }}>
+                    <Input value={draft} onChange={e => setDraft(e.target.value)} maxLength={4000} placeholder="Write a message…" className="bg-dark-elevated text-white"/>
+                    <Button type="submit" disabled={!draft.trim() || sendMessageMutation.isPending}>Send</Button>
+                  </form>
                 )}
               </div>
             </>

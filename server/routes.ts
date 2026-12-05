@@ -6,6 +6,19 @@ import { insertPostSchema, insertMessageSchema, insertCommentSchema } from "@sha
 import * as ai from "./ai";
 import { publicUser, sessionUser } from "./user-response";
 import { z } from "zod";
+import { SocialError } from "./connections";
+import { compareInterests } from "./matching";
+import type { User } from "@shared/schema";
+
+const connectionActionSchema = z.object({ action: z.enum(["request","accept","decline","disconnect","block","unblock"]) });
+const messageBodySchema = z.object({ receiverId: z.string().min(1).max(128), content: z.string().trim().min(1).max(4000) });
+async function allowedCandidates(actor: string, users: User[]) {
+  const results = await Promise.all(users.filter(u => u.id !== actor).map(async user => {
+    const status = await storage.getConnectionStatus(actor, user.id);
+    return ["blocked", "unavailable", "declined"].includes(status) ? null : user;
+  }));
+  return results.filter((u): u is User => u !== null);
+}
 
 const profileUpdateSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
@@ -113,6 +126,36 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // Connection lifecycle; all actor IDs are taken from the authenticated session.
+  app.get("/api/connections", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      res.json((await storage.listConnections(req.user!.id)).map(row => ({ ...row, user: publicUser(row.user) })));
+    } catch { res.status(500).json({ message: "Failed to load connections" }); }
+  });
+  app.get("/api/connections/:id", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      if (!(await storage.getUser(req.params.id))) return res.sendStatus(404);
+      res.json({ status: await storage.getConnectionStatus(req.user!.id, req.params.id) });
+    } catch (error) {
+      if (error instanceof SocialError) return res.status(error.status).json({ message: error.message });
+      res.sendStatus(500);
+    }
+  });
+  app.post("/api/connections/:id", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    if (!req.is("application/json")) return res.sendStatus(415);
+    const parsed = connectionActionSchema.safeParse(req.body);
+    if (!parsed.success) return res.sendStatus(400);
+    try {
+      res.json({ status: await storage.changeConnection(req.user!.id, req.params.id, parsed.data.action) });
+    } catch (error) {
+      if (error instanceof SocialError) return res.status(error.status).json({ message: error.message });
+      res.sendStatus(500);
+    }
+  });
+
   // Matches routes
   app.get("/api/matches/suggestions", async (req, res) => {
     if (!req.isAuthenticated()) {
@@ -121,7 +164,8 @@ export function registerRoutes(app: Express): Server {
 
     try {
       const suggestions = await storage.getSuggestedMatches(req.user!.id);
-      res.json(suggestions.map(({ user, ...match }) => ({ ...match, user: publicUser(user) })));
+      const allowed = new Set((await allowedCandidates(req.user!.id, suggestions.map(m => m.user))).map(u => u.id));
+      res.json(suggestions.filter(m => allowed.has(m.user.id)).map(({ user, ...match }) => ({ ...match, user: publicUser(user) })));
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch match suggestions" });
     }
@@ -133,8 +177,10 @@ export function registerRoutes(app: Express): Server {
     }
 
     try {
-      const matches = await storage.getMatches(req.user!.id);
-      res.json(matches.map(({ user, ...match }) => ({ ...match, user: publicUser(user) })));
+      const connections = await storage.listConnections(req.user!.id);
+      res.json(connections.filter(c => c.status === "accepted").map(({ user, status }) => ({
+        user: publicUser(user), status, compatibility: compareInterests(req.user!, user).compatibility
+      })));
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch matches" });
     }
@@ -148,7 +194,8 @@ export function registerRoutes(app: Express): Server {
 
     try {
       const conversations = await storage.getConversations(req.user!.id);
-      res.json(conversations.map(({ user, lastMessage }) => ({ user: publicUser(user), lastMessage })));
+      const accepted = new Set((await storage.listConnections(req.user!.id)).filter(c => c.status === "accepted").map(c => c.user.id));
+      res.json(conversations.filter(c => accepted.has(c.user.id)).map(({ user, lastMessage }) => ({ user: publicUser(user), lastMessage })));
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch conversations" });
     }
@@ -161,6 +208,7 @@ export function registerRoutes(app: Express): Server {
 
     try {
       const { userId } = req.params;
+      if (req.user!.id === userId || await storage.getConnectionStatus(req.user!.id, userId) !== "accepted") return res.sendStatus(403);
       const messages = await storage.getConversation(req.user!.id, userId);
       res.json(messages);
     } catch (error) {
@@ -168,51 +216,32 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/messages", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Authentication required" });
-    }
-
+  app.post("/api/conversations/:userId/read", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    if (!req.is("application/json")) return res.sendStatus(415);
     try {
-      const validatedData = insertMessageSchema.parse({
-        ...req.body,
-        senderId: req.user!.id
-      });
-      
-      if (!(await storage.getUser(validatedData.receiverId))) return res.status(404).json({ message: "Recipient not found" });
-      const message = await storage.createMessage(validatedData);
-      res.status(201).json(message);
+      res.json({ count: await storage.readConnectedConversation(req.user!.id, req.params.userId) });
     } catch (error) {
-      res.status(400).json({ message: "Invalid message data" });
+      if (error instanceof SocialError) return res.status(error.status).json({ message: error.message });
+      res.sendStatus(500);
     }
   });
 
-  // Start a new conversation
-  app.post("/api/conversations/start", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Authentication required" });
-    }
-
+  async function sendMessage(req: import("express").Request, res: import("express").Response, legacy = false) {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    if (!req.is("application/json")) return res.sendStatus(415);
+    const parsed = messageBodySchema.safeParse(legacy ? { receiverId: req.body?.userId, content: req.body?.message } : req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Message must contain 1–4000 characters and a valid recipient" });
     try {
-      const { userId, message } = req.body;
-      
-      if (!userId || !message) {
-        return res.status(400).json({ message: "User ID and message are required" });
-      }
-
-      const validatedData = insertMessageSchema.parse({
-        content: message,
-        senderId: req.user!.id,
-        receiverId: userId
-      });
-      
-      if (!(await storage.getUser(validatedData.receiverId))) return res.status(404).json({ message: "Recipient not found" });
-      const newMessage = await storage.createMessage(validatedData);
-      res.status(201).json(newMessage);
+      if (!(await storage.getUser(parsed.data.receiverId))) return res.sendStatus(404);
+      res.status(201).json(await storage.sendConnectedMessage({ ...parsed.data, senderId: req.user!.id }));
     } catch (error) {
-      res.status(400).json({ message: "Failed to start conversation" });
+      if (error instanceof SocialError) return res.status(error.status).json({ message: error.message });
+      res.sendStatus(500);
     }
-  });
+  }
+  app.post("/api/messages", (req, res) => sendMessage(req, res));
+  app.post("/api/conversations/start", (req, res) => sendMessage(req, res, true));
 
   // Communities routes
   app.get("/api/communities", async (req, res) => {
@@ -304,6 +333,7 @@ export function registerRoutes(app: Express): Server {
         return res.status(404).json({ message: "Target user not found" });
       }
       
+      if (currentUser.id === targetUser.id || ["blocked", "unavailable"].includes(await storage.getConnectionStatus(currentUser.id, targetUser.id))) return res.sendStatus(403);
       const icebreaker = await ai.generateIcebreaker(currentUser, targetUser);
       res.json({ message: icebreaker });
     } catch (error) {
@@ -338,6 +368,7 @@ export function registerRoutes(app: Express): Server {
         return res.status(404).json({ message: "Target user not found" });
       }
       
+      if (currentUser.id === targetUser.id || ["blocked", "unavailable"].includes(await storage.getConnectionStatus(currentUser.id, targetUser.id))) return res.sendStatus(403);
       const analysis = await ai.analyzeCompatibility(currentUser, targetUser);
       res.json(analysis);
     } catch (error) {
@@ -397,7 +428,7 @@ export function registerRoutes(app: Express): Server {
 
     try {
       const allUsers = await storage.getAllUsers();
-      const semanticMatches = await ai.findSemanticMatches(req.user!, allUsers);
+      const semanticMatches = await ai.findSemanticMatches(req.user!, await allowedCandidates(req.user!.id, allUsers));
       res.json({ matches: semanticMatches.map(({ user, ...match }) => ({ ...match, user: publicUser(user) })) });
     } catch (error) {
       res.status(500).json({ message: "Failed to find semantic matches" });
@@ -413,7 +444,7 @@ export function registerRoutes(app: Express): Server {
     }
     try {
       const allUsers = await storage.getAllUsers();
-      const semanticMatches = await ai.findSemanticMatches(req.user!, allUsers, true);
+      const semanticMatches = await ai.findSemanticMatches(req.user!, await allowedCandidates(req.user!.id, allUsers), true);
       res.json({ matches: semanticMatches.map(({ user, ...match }) => ({ ...match, user: publicUser(user) })) });
     } catch {
       res.status(500).json({ message: "Failed to enhance matches" });
@@ -434,6 +465,7 @@ export function registerRoutes(app: Express): Server {
         return res.status(404).json({ message: "Recipient not found" });
       }
 
+      if (req.user!.id === recipient.id || await storage.getConnectionStatus(req.user!.id, recipient.id) !== "accepted") return res.sendStatus(403);
       const assistance = await ai.assistMessageWriting({
         messageContext,
         recipientProfile: recipient,
@@ -462,7 +494,8 @@ export function registerRoutes(app: Express): Server {
         return res.status(404).json({ message: "Other user not found" });
       }
 
-      const conversationHistory = await storage.getConversation(req.user!.id, otherUserId);
+      if (req.user!.id === otherUser.id || await storage.getConnectionStatus(req.user!.id, otherUser.id) !== "accepted") return res.sendStatus(403);
+      const conversationHistory = (await storage.getConversation(req.user!.id, otherUserId)).slice(-30);
       const analysis = await ai.analyzeConversationAndSuggestResponses({
         conversationHistory,
         currentUser: req.user!,

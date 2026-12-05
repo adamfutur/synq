@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, boolean, json, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, boolean, json, index, uniqueIndex, primaryKey, check } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -58,6 +58,21 @@ export const matches = pgTable("matches", {
   status: text("status").default("pending"), // pending, accepted, rejected
   createdAt: timestamp("created_at").defaultNow(),
 }, (t) => [uniqueIndex("matches_pair_uq").on(t.userId, t.matchedUserId), index("matches_recipient_idx").on(t.matchedUserId)]);
+
+export const connections = pgTable("connections", {
+  lowId: varchar("low_id").notNull().references(() => users.id),
+  highId: varchar("high_id").notNull().references(() => users.id),
+  requesterId: varchar("requester_id").references(() => users.id),
+  state: text("state").notNull().default("none"),
+  lowBlocked: boolean("low_blocked").notNull().default(false),
+  highBlocked: boolean("high_blocked").notNull().default(false),
+}, (t) => [
+  primaryKey({ columns: [t.lowId, t.highId] }),
+  index("connections_high_idx").on(t.highId),
+  check("connections_distinct", sql`${t.lowId} <> ${t.highId}`),
+  check("connections_state", sql`${t.state} in ('none','pending','accepted','declined')`),
+  check("connections_requester", sql`(${t.state} = 'none' and ${t.requesterId} is null) or (${t.state} <> 'none' and ${t.requesterId} is not null and ${t.requesterId} in (${t.lowId}, ${t.highId}))`),
+]);
 
 export const communities = pgTable("communities", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

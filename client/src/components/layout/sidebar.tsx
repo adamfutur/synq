@@ -15,9 +15,10 @@ import {
 
 const navigationItems = [
   { path: "/", icon: Home, label: "Feed", badge: null },
-  { path: "/matches", icon: Heart, label: "Matches", badge: "3" },
+  { path: "/matches", icon: Heart, label: "Matches", badge: null },
+  { path: "/connections", icon: Users, label: "Connections", badge: null },
   { path: "/ai-matches", icon: Brain, label: "AI Matches", badge: "AI" },
-  { path: "/messages", icon: MessageSquare, label: "Messages", badge: "12" },
+  { path: "/messages", icon: MessageSquare, label: "Messages", badge: null },
   { path: "/communities", icon: Users, label: "Communities", badge: null },
   { path: "/insights", icon: BarChart3, label: "Insights", badge: null },
   { path: "/profile", icon: User, label: "Profile", badge: null },

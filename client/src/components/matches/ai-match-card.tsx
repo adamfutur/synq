@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ConnectionActions from "./connection-actions";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -80,13 +81,6 @@ export default function AIMatchCard({ match, showActions = false }: AIMatchCardP
     toast({
       title: "Conversation Starter Ready",
       description: "This opener has been prepared for your message!",
-    });
-  };
-
-  const handleConnect = () => {
-    toast({
-      title: "Connection sent",
-      description: `Sent a connection request to ${match.user.name}`,
     });
   };
 
@@ -249,21 +243,8 @@ export default function AIMatchCard({ match, showActions = false }: AIMatchCardP
               </div>
             )}
 
-            {/* Actions */}
-            {showActions ? (
-              <div className="flex space-x-2">
-                <Button
-                  size="sm"
-                  onClick={() => icebreakerMutation.mutate(selectedStarter || undefined)}
-                  disabled={icebreakerMutation.isPending}
-                  className="bg-gradient-to-r from-neon-blue to-neon-cyan hover:from-neon-blue/80 hover:to-neon-cyan/80 text-white"
-                  data-testid="button-ai-message"
-                >
-                  {icebreakerMutation.isPending ? (
-                    <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                  ) : (
-                    <Sparkles className="h-3 w-3 mr-1" />
-                  )}
+            <ConnectionActions userId={match.user.id} />
+
                   AI Message
                 </Button>
                 <Button

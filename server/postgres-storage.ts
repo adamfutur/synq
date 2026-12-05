@@ -7,6 +7,8 @@ import * as schema from "@shared/schema";
 import type { User, InsertUser, InsertPost, InsertComment, InsertMessage, Message } from "@shared/schema";
 import type { IStorage } from "./storage";
 import { compatibilityScore } from "./compatibility";
+import type { ConnectionAction, ConnectionStatus } from "@shared/connections";
+import { emptyPair, statusFor, transition, requireAccepted, SocialError, type Pair } from "./connections";
 
 const { users, posts, likes, comments, messages, matches, communities, communityMembers } = schema;
 const PgSession = connectPgSimple(session);
@@ -34,6 +36,7 @@ export class PostgresStorage implements IStorage {
     await this.pool.query("SELECT id FROM communities LIMIT 0");
     await this.pool.query("SELECT id FROM community_members LIMIT 0");
     await this.pool.query("SELECT sid FROM session LIMIT 0");
+    await this.pool.query("SELECT low_id FROM connections LIMIT 0");
   }
 
   async close() {
@@ -129,6 +132,73 @@ export class PostgresStorage implements IStorage {
   async getCommentsByPost(postId: string) {
     return this.db.select().from(comments).where(eq(comments.postId, postId)).orderBy(asc(comments.createdAt), asc(comments.id));
   }
+  private async withPair<T>(actor: string, other: string, work: (client: pg.PoolClient, pair: Pair) => Promise<T>) {
+    const fresh = emptyPair(actor, other);
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      // Shared lock for state changes and message writes, across all server replicas.
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [JSON.stringify([fresh.lowId, fresh.highId])]);
+      const pair = await this.loadPair(client, fresh);
+      const result = await work(client, pair);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  private async loadPair(client: pg.Pool | pg.PoolClient, fresh: Pair): Promise<Pair> {
+    const result = await client.query<Pair>(
+      'SELECT low_id AS "lowId", high_id AS "highId", requester_id AS "requesterId", state, low_blocked AS "lowBlocked", high_blocked AS "highBlocked" FROM connections WHERE low_id = $1 AND high_id = $2',
+      [fresh.lowId, fresh.highId]
+    );
+    return result.rows[0] ?? fresh;
+  }
+  async getConnectionStatus(actor: string, other: string) {
+    return statusFor(await this.loadPair(this.pool, emptyPair(actor, other)), actor);
+  }
+  async listConnections(actor: string) {
+    const result = await this.pool.query<Pair>(
+      'SELECT low_id AS "lowId", high_id AS "highId", requester_id AS "requesterId", state, low_blocked AS "lowBlocked", high_blocked AS "highBlocked" FROM connections WHERE low_id = $1 OR high_id = $1', [actor]
+    );
+    const visible = result.rows.map(p => ({ id: p.lowId === actor ? p.highId : p.lowId, status: statusFor(p, actor) }))
+      .filter(p => !["none", "unavailable", "declined"].includes(p.status));
+    const rows = await Promise.all(visible.map(async p => ({ user: await this.getUser(p.id), status: p.status })));
+    return rows.flatMap(p => p.user ? [{ user: p.user, status: p.status }] : []);
+  }
+  async changeConnection(actor: string, other: string, action: ConnectionAction) {
+    if (!(await this.getUser(other))) throw new SocialError(404, "User not found");
+    return this.withPair(actor, other, async (client, pair) => {
+      const next = transition(pair, actor, action);
+      await client.query(
+        "INSERT INTO connections (low_id, high_id, requester_id, state, low_blocked, high_blocked) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (low_id,high_id) DO UPDATE SET requester_id=EXCLUDED.requester_id,state=EXCLUDED.state,low_blocked=EXCLUDED.low_blocked,high_blocked=EXCLUDED.high_blocked",
+        [next.lowId, next.highId, next.requesterId, next.state, next.lowBlocked, next.highBlocked]
+      );
+      return statusFor(next, actor);
+    });
+  }
+  async sendConnectedMessage(message: InsertMessage) {
+    return this.withPair(message.senderId, message.receiverId, async (client, pair) => {
+      requireAccepted(pair, message.senderId);
+      const result = await client.query<Message>(
+        'INSERT INTO messages (sender_id,receiver_id,content) VALUES ($1,$2,$3) RETURNING id,sender_id AS "senderId",receiver_id AS "receiverId",content,read,created_at AS "createdAt"',
+        [message.senderId, message.receiverId, message.content]
+      );
+      return result.rows[0];
+    });
+  }
+  async readConnectedConversation(actor: string, other: string) {
+    return this.withPair(actor, other, async (client, pair) => {
+      requireAccepted(pair, actor);
+      const result = await client.query("UPDATE messages SET read=true WHERE receiver_id=$1 AND sender_id=$2 AND read IS NOT TRUE", [actor, other]);
+      return result.rowCount ?? 0;
+    });
+  }
+
   async createMessage(message: InsertMessage) {
     return (await this.db.insert(messages).values(message).returning())[0];
   }
